@@ -26,10 +26,93 @@ def sample(*rows):
 class EngineTests(unittest.TestCase):
     def test_correlated_findings_keep_separate_evidence(self):
         login = replace(ALERT, code="auth.window", level="review")
-        self.assertEqual(engine.correlate([login], {"new"}), [])
-        self.assertEqual(engine.correlate([login, replace(ALERT, level="review")], set()), [])
-        signal = engine.correlate([login, ALERT], {"new"})
+        self.assertEqual(engine.correlate([login], True), [])
+        self.assertEqual(engine.correlate([login, replace(ALERT, level="review")], True), [])
+        signal = engine.correlate([login, ALERT], True)
         self.assertEqual({r.code for r in signal}, {"signal.access", "signal.exposure"})
+        self.assertEqual([r.code for r in engine.correlate([login, ALERT])], ["signal.access"])
+
+    def observations(self):
+        """Return a session fed by synthetic, timed integrity and socket samples."""
+        stack = ExitStack()
+        self.addCleanup(stack.close)
+        for target in ("host.scan", "guard.scan", "persist.status", "platform_info.scan",
+                       "sensors.auth", "sensors.firewall"):
+            stack.enter_context(patch("noqed_core.engine." + target, return_value=[]))
+        stack.enter_context(patch.object(engine, "state_path", return_value=Path("/unused")))
+        clock = stack.enter_context(patch.object(engine, "_elapsed"))
+        files = stack.enter_context(patch.object(engine.integrity, "check"))
+        network = stack.enter_context(patch.object(sensors, "network"))
+        monitor = engine.Monitor(check_service=False)
+
+        def observe(now, *drift, **snapshot):
+            clock.return_value = now
+            files.return_value = list(drift)
+
+            def probe(*, tables):
+                tables.update(snapshot)
+                return [], None
+
+            network.side_effect = probe
+            return {f.code: f.level for f in monitor.collect().findings}
+
+        return observe
+
+    def test_recent_tcp_and_sensitive_drift_correlate_in_either_order_then_expire(self):
+        for table in ("tcp", "tcp6"):
+            for files_first in (True, False):
+                observe = self.observations()
+                idle, active = {table: set()}, {table: {"listener"}}
+                observe(0, **idle)
+                if files_first:
+                    observe(10, ALERT, **idle)
+                else:
+                    observe(10, **active)
+                self.assertEqual(observe(50, ALERT, **active)["signal.exposure"], "high")
+                self.assertIn("signal.exposure", observe(309, ALERT, **active))
+                expired = observe(310, ALERT, **active)
+                self.assertNotIn("signal.exposure", expired)
+                self.assertEqual(expired["net.new"], "review")
+
+    def test_udp_ordinary_drift_and_preexisting_sensitive_drift_never_escalate(self):
+        observe = self.observations()
+        observe(0, tcp=set(), udp=set(), udp6=set())
+        ports = observe(1, ALERT, tcp=set(), udp={"dhcp"}, udp6={"dns"})
+        self.assertEqual(ports["net.new"], "review")
+        self.assertNotIn("signal.exposure", ports)
+        observe = self.observations()
+        observe(0, ALERT, tcp=set())
+        revised = replace(ALERT, evidence="existing, another ordinary file")
+        self.assertNotIn("signal.exposure", observe(1, revised, tcp={"port"}))
+        self.assertNotIn("signal.exposure", observe(2, replace(ALERT, level="review"), tcp={"port"}))
+        self.assertIn("signal.exposure", observe(3, replace(ALERT, code="integrity.added"), tcp={"port"}))
+
+    def test_stale_or_incomplete_tables_reseed_without_suppressing_session_review(self):
+        observe = self.observations()
+        observe(0, tcp=set())
+        observe(10, tcp={"existing"})
+        self.assertNotIn("signal.exposure", observe(20, ALERT))
+        first = observe(30, ALERT, tcp={"existing", "during gap"}, tcp6={"already open"})
+        self.assertNotIn("signal.exposure", first)
+        self.assertEqual(first["net.new"], "review")
+        self.assertIn("signal.exposure", observe(40, ALERT, tcp6={"already open", "new"}))
+        self.assertNotIn("signal.exposure", observe(41, ALERT, tcp6={"already open"}))
+        suspended = observe(7200, replace(ALERT, code="integrity.removed"), tcp6={"new"})
+        self.assertNotIn("signal.exposure", suspended)
+
+    def test_unavailable_integrity_data_cannot_make_recovered_drift_look_new(self):
+        observe = self.observations()
+        observe(0, tcp=set())
+        observe(1, replace(ALERT, code="integrity.unavailable", level="unknown"), tcp={"new"})
+        self.assertNotIn("signal.exposure", observe(2, ALERT, tcp={"new"}))
+
+    def test_observation_clock_prefers_suspend_aware_time(self):
+        with patch.object(engine.time, "CLOCK_BOOTTIME", 7, create=True), \
+                patch.object(engine.time, "clock_gettime", side_effect=[250, OSError()]) as clock, \
+                patch.object(engine.time, "monotonic", return_value=100):
+            self.assertEqual(engine._elapsed(), 250)
+            clock.assert_called_once_with(7)
+            self.assertEqual(engine._elapsed(), 100)
 
     def test_network_reference_is_per_complete_table_and_session(self):
         with ExitStack() as ctx:

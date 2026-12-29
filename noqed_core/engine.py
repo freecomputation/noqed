@@ -13,6 +13,7 @@ from .model import Finding
 
 LEVELS = ("high", "review", "unknown", "ok", "info")
 DRIFT = {"integrity.added", "integrity.removed", "integrity.changed"}
+EXPOSURE_WINDOW = 300
 
 
 def state_path():
@@ -72,15 +73,23 @@ def report(rows, start):
                   sorted(rows, key=lambda f: LEVELS.index(f.level)))
 
 
-def correlate(rows, new):
+def _elapsed():
+    """Include laptop suspend time when aging observations on Linux."""
+    try:
+        return time.clock_gettime(time.CLOCK_BOOTTIME)
+    except (AttributeError, OSError, ValueError):
+        return time.monotonic()
+
+
+def correlate(rows, recent_exposure=False):
     """Require corroboration, while leaving the individual evidence visible."""
     alerts = {r.code for r in rows if r.level in ("high", "review")}
     signals = []
-    if new and alerts & DRIFT:
+    if recent_exposure and any(r.level == "high" and r.code in DRIFT for r in rows):
         signals.append(Finding("signal.exposure", "Network", "high",
-                        "New binding and changed files",
-                        "A non-loopback binding appeared since monitoring began, and tracked "
-                        "files differ from the saved baseline. Their timing may be unrelated.",
+                        "New TCP listener and sensitive file changes",
+                        "A non-loopback TCP listener and high-priority file changes were first "
+                        "observed in the last five minutes. They may be unrelated.",
                         "Check socket owners and changed files against recent installations. "
                         "For unexpected activity, disconnect from untrusted networks and "
                         "preserve local evidence before changing the system."))
@@ -102,6 +111,34 @@ class Monitor:
         self.check_service = check_service
         self.reference = {}
         self.activity = activity
+        self._observed_at = None
+        self._first_seen = {}
+
+    def _recent_exposure(self, rows, tables):
+        """Time each new observation once. Gaps and first samples only establish context."""
+        now = _elapsed()
+        if self._observed_at is None or not 0 <= now - self._observed_at <= EXPOSURE_WINDOW:
+            self._first_seen.clear()
+        self._observed_at = now
+        # An incomplete socket table is absent here. Its first complete sample
+        # after a gap must not turn an old listener into a new incident.
+        current = {name: tables[name] - self.reference[name]
+                   for name in ("tcp", "tcp6") if name in tables}
+        if not any(r.code in ("integrity.missing", "integrity.invalid",
+                              "integrity.unavailable", "probe.integrity") for r in rows):
+            # High drift is grouped by kind. A change to the displayed list of
+            # ordinary files within an existing high finding must not reset its age.
+            current["drift"] = {r.code for r in rows if r.level == "high" and r.code in DRIFT}
+        seen = {}
+        recent = set()
+        for source, items in current.items():
+            previous = self._first_seen.get(source)
+            seen[source] = {item: previous.get(item, now) if previous is not None else None
+                            for item in items}
+            if any(t is not None and now - t < EXPOSURE_WINDOW for t in seen[source].values()):
+                recent.add(source)
+        self._first_seen = seen  # Retain only currently visible items, bounded by the sensor.
+        return "drift" in recent and bool(recent & {"tcp", "tcp6"})
 
     def collect(self):
         start = time.monotonic()
@@ -141,7 +178,7 @@ class Monitor:
                                 f"{len(new)} new binding{'s' if len(new) != 1 else ''} this session", sensors.summarize(new),
                                 "Inspect sudo ss -lntup. Compare service starts with planned "
                                 "changes. UDP ports can change during ordinary use."))
-        rows.extend(correlate(rows, new))
+        rows.extend(correlate(rows, self._recent_exposure(rows, tables)))
         return report(rows, start)
 
 

@@ -11,7 +11,7 @@ finish() {
     if (( rc )); then
         echo "NOQED-VM-FAIL $stage"
         systemctl --no-pager status noqed.service noqed-home.service
-        journalctl --no-pager -b -u 'noqed*' -n 60
+        journalctl --no-pager -b -u noqed.service -u noqed-home.service -n 25
         ls -ld /usr/local /usr/local/lib /etc/systemd/system
     else
         echo "NOQED-VM-PASS $stage"
@@ -21,6 +21,7 @@ finish() {
     exit "$rc"
 }
 trap finish EXIT
+trap 'echo "Guest check failed at line $LINENO" >&2' ERR
 cd /opt/fixture
 app=/usr/local/lib/noqed/noqed
 field() {
@@ -37,7 +38,8 @@ import json
 rows = json.load(open("/run/status.json"))["findings"]
 for r in rows:
     print(r["code"], r["level"], r["evidence"])
-assert rows[0]["code"] == "service.binary"
+assert {"service.binary", "service.noqed.service", "service.noqed-home.service",
+        "service.noqed-packages.timer", "service.noqed-privilege.timer"} <= {r["code"] for r in rows}
 assert not any(r["level"] == "high" or "controls unconfirmed" in r["evidence"]
                or "Firewall unconfirmed" in r["evidence"] for r in rows)
 PY
@@ -56,7 +58,8 @@ if [[ $stage == enroll ]]; then
     printf 'LOCAL\n' | script -qec './noqed setup --apply --firewall' /dev/null
     check_state
     test -s /home/desktop/.local/state/noqed/baseline.json
-    sha256sum /var/lib/noqed/baseline.json /home/desktop/.local/state/noqed/baseline.json \
+    test -s /var/lib/noqed/boot/baseline.json
+    sha256sum /var/lib/noqed/boot/baseline.json /var/lib/noqed/baseline.json /home/desktop/.local/state/noqed/baseline.json \
         "$app" > /opt/fixture/original.sha256
 else
     check_state
@@ -65,16 +68,25 @@ else
     test "$(field noqed-home.service NRestarts)" = 0
     last=$(field noqed.service WatchdogTimestampMonotonic)
     # A test-only interface gives the policy loop a fresh control to manage.
-    ip link add test0 type dummy
-    sysctl -q -w net.ipv4.conf.test0.send_redirects=1
+    dev=test0
+    if ! ip link add test0 type dummy; then
+        echo "Dummy interface unavailable. Checking guest loopback policy."
+        dev=lo
+    fi
+    sysctl -q -w net.ipv4.conf.$dev.send_redirects=1
     for attempt in {1..50}; do
         sleep 2
-        if [[ $(sysctl -n net.ipv4.conf.test0.send_redirects) == 0 ]] &&
+        if [[ $(sysctl -n net.ipv4.conf.$dev.send_redirects) == 0 ]] &&
            (( $(field noqed.service WatchdogTimestampMonotonic) > last )); then break; fi
     done
-    test "$(sysctl -n net.ipv4.conf.test0.send_redirects)" = 0
+    test "$(sysctl -n net.ipv4.conf.$dev.send_redirects)" = 0
     (( $(field noqed.service WatchdogTimestampMonotonic) > last ))
     echo "Watchdog advanced and the interface policy was repaired"
+    # Exercise the scheduled comparison under its real service permissions.
+    # The fixture boots directly into its kernel, with no GRUB configuration.
+    systemctl start noqed-privilege.service || test "$(field noqed-privilege.service ExecMainStatus)" = 3
+    test "$(field noqed-privilege.service ConditionResult)" = yes
+    journalctl -b -u noqed-privilege.service --no-pager -n 12
     # Create an inert new build from this exact bundle. Only the ZIP comment changes.
     cp noqed candidate
     python3 -c 'import zipfile; z=zipfile.ZipFile("candidate", "a"); z.comment=b"test"; z.close()'
@@ -91,6 +103,6 @@ else
     done
     nft list tables inet > /run/tables
     if grep -Fwq noqed_input /run/tables; then exit 1; fi
-    test "$(sysctl -n net.ipv4.conf.test0.send_redirects)" = 1
+    test "$(sysctl -n net.ipv4.conf.$dev.send_redirects)" = 1
     echo "Update, rollback, reference preservation and release verified"
 fi

@@ -36,6 +36,7 @@ def parser():
         ("plan", "prioritize the next steps for this machine"),
         ("verify", "compare installed dpkg files on demand (disk intensive)"),
         ("privilege", "manage a separate reference for privileged executables"),
+        ("boot", "compare local kernel, initramfs and GRUB startup files"),
         ("init", "save a private baseline on a known-good host"),
         ("watch", "stream observations, then changes only"),
         ("harden", "preview or apply the runtime kernel profile"),
@@ -53,7 +54,7 @@ def parser():
             cmd.add_argument("--notify", action="store_true", help="alert this user's desktop on high findings")
             cmd.add_argument("--summary", action="store_true",
                              help="omit evidence and advice from event logs")
-        if name not in ("dashboard", "shield", "privilege"):
+        if name not in ("dashboard", "shield", "privilege", "boot"):
             cmd.add_argument("--json", action="store_true", help="machine-readable output")
         if name == "init":
             cmd.add_argument("--replace", action="store_true",
@@ -68,9 +69,9 @@ def parser():
                              help="guard new incoming TCP and UDP connections across reboots")
         if name in ("harden", "undo"):
             cmd.add_argument("--apply", action="store_true", help="write verified changes (root only)")
-        if name == "privilege":
+        if name in ("privilege", "boot"):
             sub = cmd.add_subparsers(dest="operation", required=True)
-            save = sub.add_parser("init", help="save privileged file metadata and hashes")
+            save = sub.add_parser("init", help="save file metadata and hashes")
             save.add_argument("--replace", action="store_true", help="replace after independent review")
             check = sub.add_parser("check", help="compare with this account's reference")
             check.add_argument("--strict", action="store_true", help="exit 1 on unresolved findings")
@@ -109,12 +110,19 @@ def execute(args):
         prepare_reference()
         return 0
     if command == "maintenance":
-        from . import packages, privilege
+        from . import boot, packages, privilege
         start = time.monotonic()
-        rows = packages.verify() if args.task == "packages" else privilege.check(state_path())
+        if args.task == "packages":
+            rows = packages.verify()
+        else:
+            # Both daily inventories share the installed low-priority AC timer.
+            state = state_path()
+            rows = privilege.check(state) + boot.check(state)
         result = report(rows, start)
         output.emit(None, result, False, False, True)
-        return int(any(result.counts[k] for k in ("high", "review", "unknown")))
+        if result.counts["high"]:
+            return 1
+        return 3 if result.counts["review"] or result.counts["unknown"] else 0
     if command == "dashboard":
         if not interactive():
             raise ValueError("A live terminal is required. Try noqed scan")
@@ -169,12 +177,13 @@ def execute(args):
             if not args.json and sys.stderr.isatty():
                 print("Checking local packages. This may take up to 16 minutes.", file=sys.stderr)
             rows = verify()
-        elif command == "privilege":
-            from . import privilege
+        elif command in ("privilege", "boot"):
+            from . import boot, privilege
+            inventory = boot if command == "boot" else privilege
             if args.operation == "init":
-                rows = privilege.create(state_path(), replace=args.replace)
+                rows = inventory.create(state_path(), replace=args.replace)
             else:
-                rows = privilege.check(state_path())
+                rows = inventory.check(state_path())
         elif command == "persist":
             if args.apply:
                 rows = persist.install()

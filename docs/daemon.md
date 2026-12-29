@@ -43,8 +43,8 @@ privileged attacker. A software upgrade can briefly interrupt verification.
 Directory activity can trigger
 additional observations between deadlines, with a three-second cooldown. If
 events are unavailable, periodic checks continue. Long-running work can delay
-a deadline. Privileged executable checks and package verification run under
-separate timers, outside this loop.
+a deadline. Boot file and privileged executable checks share a daily timer. Package
+verification runs weekly. Both jobs stay outside this loop.
 
 ## Supervision and recovery
 

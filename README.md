@@ -37,9 +37,9 @@ sudo ./noqed setup --apply --firewall
 ./noqed status
 ```
 
-Confirm the firewall decision by typing `LOCAL`. Check the status again after reboot. Review degraded or missing controls and test your normal network workflow. Installation creates missing file references for root and the invoking desktop account and a root inventory of privileged executables. A first snapshot can include pre-existing compromise. Existing references are preserved.
+Confirm the firewall decision by typing `LOCAL`. Check the status again after reboot. Review degraded or missing controls and test your normal network workflow. Installation creates missing file references for root and the invoking desktop account and separate root inventories of privileged executables and [boot files](docs/boot.md) where available. A first snapshot can include pre-existing compromise. Existing references are preserved.
 
-The [coordinator](docs/daemon.md) checks the managed controls about once a minute and after detected system resume. It restores supported settings and recreates a missing managed firewall table. It reports unexpected rules for inspection. The desktop monitor watches your account and can request generic local alerts. Daily privileged executable checks and weekly package audits run on AC power. Continue to install Trisquel security updates and review alerts.
+The [coordinator](docs/daemon.md) checks the managed controls about once a minute and after detected system resume. It restores supported settings and recreates a missing managed firewall table. It reports unexpected rules for inspection. The desktop monitor watches your account and can request generic local alerts. Daily boot file and privileged executable checks and weekly package audits run on AC power. Continue to install Trisquel security updates and review alerts.
 
 For monitoring alone, run `./noqed init` on a trusted system and use the [login monitor](docs/operations.md#install-an-optional-login-monitor). That mode makes no policy changes.
 
@@ -83,11 +83,16 @@ The console adapts to 80×24 terminals. At 104 columns, evidence opens alongside
 | `./noqed dashboard --interval 90` | Schedule automatic scans 90 seconds apart |
 | `./noqed watch --json` | Stream the first sample and subsequent changes, one JSON object per line |
 | `./noqed verify` | Compare package records and installed files on demand |
+| `sudo ./noqed boot check` | Compare the kernel, initramfs and GRUB files with the system reference |
 | `./noqed privilege check` | Compare privileged executables with a separate reference |
 | `./noqed harden` | Preview five reversible kernel protections |
 | `./noqed persist` | Preview the optional startup profile |
 | `./noqed shield` | Preview an optional 15-minute inbound TCP/UDP filter |
 | `./noqed --help` | Show commands and usage |
+
+### Updating from 0.3
+
+Use the [reviewed local update procedure](docs/service.md#update-the-application). An upgrade leaves your saved references intact. If you already ran setup with 0.3, confirm the intended boot volume is mounted, verify the files independently and run `sudo ./noqed boot init` once. The scheduled job reports missing coverage until you do this.
 
 ### Deeper checks on AC power
 

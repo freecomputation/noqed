@@ -50,6 +50,10 @@ def _inotify():
 
 
 def _targets():
+    if os.geteuid() == 0:
+        from .boot import _FOLDERS
+        for folder in _FOLDERS:
+            yield folder.lstrip("/"), folder, None
     yield "etc", "/etc", _ETC
     yield "etc/ssh", "/etc/ssh", {"sshd_config", "sshd_config.d", "sshrc", "ssh_config"}
     for path in _DIRECTORIES:
@@ -239,6 +243,11 @@ class Activity:
                 f"Watched paths active (batch {self._batch})" + (" - sample" if self._shortened else ""),
                 details, "Review recent edits, sign-ins and package activity. A change can be "
                 "transient even when the saved baseline still matches."))
+            if any(p == "/boot" or p.startswith("/boot/") for p in self._changes):
+                rows.append(Finding(
+                    "activity.boot", "Integrity", "review", "Boot directory activity",
+                    "A watched startup directory changed. The event does not verify file content.",
+                    "Compare with planned package work and run sudo ./noqed boot check."))
             self._changes.clear()
             self._shortened = False
         return rows

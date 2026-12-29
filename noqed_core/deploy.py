@@ -10,7 +10,7 @@ import uuid
 from contextlib import contextmanager
 from pathlib import Path
 
-from . import bundle, guard, integrity, privilege, units
+from . import boot, bundle, guard, integrity, privilege, units
 from .engine import state_path
 from .local import run
 from .model import Finding
@@ -39,7 +39,7 @@ def _ctl(*args):
 
 def _unit_info(name):
     raw = _ctl("show", name, "--property=ActiveState,SubState,UnitFileState,StatusText,"
-               "FragmentPath,DropInPaths,NeedDaemonReload,Result")
+               "FragmentPath,DropInPaths,NeedDaemonReload,Result,ExecMainCode,ExecMainStatus")
     return dict(line.split("=", 1) for line in raw.splitlines() if "=" in line)
 
 
@@ -170,12 +170,22 @@ def _bootstrap(uid):
         inventory = privilege.create(state_path())
     if any(r.code == "privilege.invalid" for r in inventory):
         raise ValueError("Inspect the privileged executable reference before setup")
+    startup = boot.check(state_path())
+    if any(r.code == "boot.missing" for r in startup):
+        startup = boot.create(state_path())
+    if any(r.code == "boot.invalid" for r in startup):
+        raise ValueError("Review the existing boot reference before setup")
     if uid:
         # This subprocess never receives administrative privileges or the caller's environment.
         account = pwd.getpwuid(uid)
-        run(["/usr/bin/setpriv", f"--reuid={uid}", f"--regid={account.pw_gid}",
-             "--clear-groups", "--no-new-privs", units.APP, "prepare-home"], timeout=60)
-    return results + inventory
+        try:
+            run(["/usr/bin/setpriv", f"--reuid={uid}", f"--regid={account.pw_gid}",
+                 "--clear-groups", "--no-new-privs", units.APP, "prepare-home"], timeout=60)
+        except OSError as exc:
+            raise OSError("Desktop enrollment failed. Run ./noqed scan as the desktop user "
+                          "and inspect ownership and permissions on ~/.local/state/noqed "
+                          "and its parents. Check /usr/bin/setpriv.") from exc
+    return results + inventory + startup
 
 
 def _unexpected_source(name, info):
@@ -368,6 +378,17 @@ def installation():
     return []
 
 
+def _maintenance_result(name, info):
+    """Distinguish a completed review from a high finding or crashed job."""
+    if info.get("ActiveState") != "failed":
+        return []
+    review = (info.get("Result") == "exit-code" and info.get("ExecMainCode") == "1"
+              and info.get("ExecMainStatus") == "3")
+    title = "Scheduled review has findings" if review else "Scheduled verification needs attention"
+    return [_item(name, title, name, "Inspect sudo journalctl -u " + name + ".",
+                  "review" if review else "high")]
+
+
 def status():
     try:
         uid, network, binary = _installed_files()
@@ -398,16 +419,14 @@ def status():
             "Inspect sudo journalctl -u " + name + " -b.", level))
     for task in units.TASKS:
         name = f"noqed-{task}.service"
-        if _unit_info(name).get("ActiveState") == "failed":
-            rows.append(_item(task, "Scheduled review needs attention", name,
-                              "Inspect sudo journalctl -u " + name + ".", "review"))
+        rows.extend(_maintenance_result(name, _unit_info(name)))
     return rows
 
 
 def preview(command, network=False):
     text = {
         "setup": ("Start a boot service, monitor the invoking desktop account when using sudo, "
-                  "record missing references, enforce kernel and IPv4 redirect, source-route and SYN-cookie policies, and schedule deeper checks."
+                  "record missing system, boot and privilege references, enforce kernel and IPv4 redirect, source-route and SYN-cookie policies, and schedule deeper checks."
                   + (" Block unsolicited inbound TCP and UDP across reboots." if network else
                      " Existing firewall rules remain in control.")),
         "disable": "Stop services and timers. Release managed rules and restore eligible same-boot controls.",
@@ -426,7 +445,8 @@ def supervision():
     advice = "Run ./noqed status and inspect the system journal for the affected service."
     try:
         raw = _ctl("show", "--property=Id,ActiveState,UnitFileState,StatusText,"
-                   "FragmentPath,DropInPaths,NeedDaemonReload", *watched)
+                   "FragmentPath,DropInPaths,NeedDaemonReload,Result,ExecMainCode,ExecMainStatus",
+                   *watched)
         results = {}
         for block in raw.strip().split("\n\n"):
             data = dict(line.split("=", 1) for line in block.splitlines() if "=" in line)
@@ -449,8 +469,8 @@ def supervision():
                         severity = "review" if "| 0 high," in text else "high"
                     findings.append(_item(name, "System coordinator", text or "Service active.",
                                           advice, severity))
-            elif state == "failed":
-                findings.append(_item(name, "Scheduled verification needs review", name, advice, "high"))
+            else:
+                findings.extend(_maintenance_result(name, results[name]))
         return findings
     except (OSError, ValueError, KeyError):
         return [_item("visibility", "System coordinator status unavailable",
