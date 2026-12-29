@@ -28,7 +28,8 @@ def _port(field, port):
 def _continuation():
     flags = {"payload": {"protocol": "tcp", "field": "flags"}}
     for syn, ack in ((2, 16), ("syn", "ack")):
-        for mask in ({"|": [syn, ack]}, {"|": [ack, syn]}, 18):
+        # nft 1.0.2 on Jammy emits a flat list for the bitwise flag mask.
+        for mask in ({"|": [syn, ack]}, {"|": [ack, syn]}, [syn, ack], [ack, syn], 18):
             yield [_match({"&": [flags, mask]}, ack)]
 
 
