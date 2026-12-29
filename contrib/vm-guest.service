@@ -1,0 +1,12 @@
+[Unit]
+Description=Noqed integration test in a disposable QEMU image
+ConditionKernelCommandLine=noqed.fixture
+After=local-fs.target systemd-user-sessions.service noqed.service noqed-home.service
+Conflicts=serial-getty@ttyS0.service
+
+[Service]
+Type=simple
+ExecStart=/opt/fixture/guest
+StandardOutput=journal+console
+StandardError=inherit
+Environment=SYSTEMD_COLORS=0 SYSTEMD_PAGER=cat

@@ -9,7 +9,7 @@ jobs:
       matrix:
         os: [ubuntu-22.04, ubuntu-24.04]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 10
+    timeout-minutes: 22
     steps:
       - name: Check out the exact event revision from the public repository
         shell: bash
@@ -31,3 +31,9 @@ jobs:
             sudo apt-get install -y --no-install-recommends nftables
           fi
           ./contrib/check-shield.sh
+      - name: Boot a disposable offline workstation twice and check installed services
+        if: matrix.os == 'ubuntu-24.04' && github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y --no-install-recommends mmdebstrap qemu-system-x86 seabios
+          ./contrib/check-vm.sh
