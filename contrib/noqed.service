@@ -1,0 +1,23 @@
+[Unit]
+Description=Noqed local defense monitor
+Documentation=https://github.com/freecomputation/noqed
+ConditionFileIsExecutable=%h/.local/bin/noqed
+
+[Service]
+Type=simple
+ExecStart=%h/.local/bin/noqed watch --interval 90 --brief --summary
+Restart=on-failure
+RestartSec=30
+NoNewPrivileges=yes
+UMask=0077
+Nice=10
+IOSchedulingClass=idle
+MemoryMax=96M
+TasksMax=12
+RestrictRealtime=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+LimitCORE=0
+
+[Install]
+WantedBy=default.target

@@ -1,0 +1,87 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1152 656" width="1152" height="656" role="img" aria-labelledby="preview">
+<title id="preview">Noqed terminal with simulated findings on a Trisquel laptop</title>
+<rect width="1152" height="656" rx="12" fill="#101820"/>
+<path d="M0 31H1152" stroke="#32434c"/>
+<g font-family="DejaVu Sans Mono,Liberation Mono,monospace" font-size="15" xml:space="preserve">
+<text x="27" y="21" font-size="12" fill="#a7b5c3">noqed dashboard</text>
+<text x="959" y="21" font-size="12" fill="#a7b5c3">SIMULATED OBSERVATIONS</text>
+<rect x="27" y="40" width="81" height="20" fill="#5fffd7"/>
+<text x="45" y="55" fill="#111b21" font-weight="bold">Noqed</text>
+<text x="144" y="55" fill="#939fa9">ThinkPad X200 / Trisquel GNU/Linux</text>
+<text x="954" y="55" fill="#5fffd7">BAT 81%  LIVE  46s</text>
+<text x="36" y="95" fill="#ff5f5f" font-weight="bold">1 HIGH</text>
+<text x="117" y="95" fill="#ffd75f" font-weight="bold">3 REVIEW</text>
+<text x="216" y="95" fill="#afafff" font-weight="bold">1 UNKNOWN</text>
+<text x="324" y="95" fill="#5fd787" font-weight="bold">13 OK</text>
+<text x="396" y="95" fill="#5fafff" font-weight="bold">4 INFO</text>
+<text x="909" y="95" fill="#939fa9">42 ms   ROOT  19:42:06Z</text>
+<rect x="36" y="120" width="45" height="20" fill="#5fffd7"/>
+<text x="45" y="135" fill="#111b21">All</text>
+<text x="90" y="135" fill="#939fa9">Network</text>
+<text x="171" y="135" fill="#939fa9">Access</text>
+<text x="243" y="135" fill="#939fa9">Integrity</text>
+<text x="342" y="135" fill="#939fa9">Kernel</text>
+<text x="414" y="135" fill="#939fa9">System</text>
+<text x="486" y="135" fill="#939fa9">Storage</text>
+<text x="567" y="135" fill="#939fa9">Updates</text>
+<text x="1080" y="135" fill="#5fffd7">1/22</text>
+<text x="27" y="175" fill="#5fffd7" font-weight="bold">&gt;</text>
+<text x="45" y="175" fill="#ff5f5f" font-weight="bold">HIGH</text>
+<rect x="117" y="160" width="486" height="20" fill="#005f87"/>
+<text x="126" y="175" fill="#ffffff">Network    New binding and changed files</text>
+<text x="45" y="195" fill="#ffd75f">REVIEW</text>
+<text x="126" y="195" fill="#d9e5e9">Integrity  1 tracked path changed</text>
+<text x="45" y="215" fill="#ffd75f">REVIEW</text>
+<text x="126" y="215" fill="#d9e5e9">Network    1 new binding this session</text>
+<text x="45" y="235" fill="#ffd75f">REVIEW</text>
+<text x="126" y="235" fill="#d9e5e9">Network    2 non-loopback TCP/UDP bindings</text>
+<text x="45" y="255" fill="#afafff">UNKNOWN</text>
+<text x="126" y="255" fill="#d9e5e9">Storage    Active swap protection</text>
+<text x="45" y="275" fill="#5fd787">OK</text>
+<text x="126" y="275" fill="#d9e5e9">System     CPU mitigations</text>
+<text x="45" y="295" fill="#5fd787">OK</text>
+<text x="126" y="295" fill="#d9e5e9">System     AppArmor profiles</text>
+<text x="45" y="315" fill="#5fd787">OK</text>
+<text x="126" y="315" fill="#d9e5e9">Access     Home and SSH startup permissions</text>
+<text x="45" y="335" fill="#5fd787">OK</text>
+<text x="126" y="335" fill="#d9e5e9">Kernel     Unprivileged kernel access</text>
+<text x="45" y="355" fill="#5fd787">OK</text>
+<text x="126" y="355" fill="#d9e5e9">Access     Local superusers</text>
+<text x="45" y="375" fill="#5fd787">OK</text>
+<text x="126" y="375" fill="#d9e5e9">Access     Account and sudo policy files</text>
+<text x="45" y="395" fill="#5fd787">OK</text>
+<text x="126" y="395" fill="#d9e5e9">Storage    Root disk encryption markers</text>
+<text x="45" y="415" fill="#5fd787">OK</text>
+<text x="126" y="415" fill="#d9e5e9">Kernel     Process address randomization</text>
+<text x="45" y="435" fill="#5fd787">OK</text>
+<text x="126" y="435" fill="#d9e5e9">Kernel     Hard link restrictions</text>
+<text x="45" y="455" fill="#5fd787">OK</text>
+<text x="126" y="455" fill="#d9e5e9">Kernel     Symbolic link restrictions</text>
+<text x="45" y="475" fill="#5fd787">OK</text>
+<text x="126" y="475" fill="#d9e5e9">Kernel     Shared file creation</text>
+<text x="45" y="495" fill="#5fd787">OK</text>
+<text x="126" y="495" fill="#d9e5e9">Kernel     Shared pipe creation</text>
+<text x="45" y="515" fill="#5fd787">OK</text>
+<text x="126" y="515" fill="#d9e5e9">Access     Privileged sign-in logs over 15 minutes</text>
+<text x="45" y="535" fill="#5fafff">INFO</text>
+<text x="126" y="535" fill="#d9e5e9">Integrity  Live directory notifications</text>
+<text x="45" y="555" fill="#5fafff">INFO</text>
+<text x="126" y="555" fill="#d9e5e9">Updates    APT metadata age</text>
+<text x="45" y="575" fill="#5fafff">INFO</text>
+<text x="126" y="575" fill="#d9e5e9">Updates    Reboot requests</text>
+<text x="45" y="595" fill="#5fafff">INFO</text>
+<text x="126" y="595" fill="#d9e5e9">Network    Default-drop input policy observed</text>
+<text x="630" y="175" fill="#5fffd7">New binding and changed files</text>
+<text x="630" y="195" fill="#939fa9">signal.exposure</text>
+<text x="630" y="235" fill="#5fffd7">EVIDENCE</text>
+<text x="630" y="255" fill="#d9e5e9">A non-loopback binding appeared since monitoring</text>
+<text x="630" y="275" fill="#d9e5e9">began, and tracked files differ from the saved</text>
+<text x="630" y="295" fill="#d9e5e9">baseline. Their timing may be unrelated.</text>
+<text x="630" y="335" fill="#5fffd7">NEXT STEP</text>
+<text x="630" y="355" fill="#d9e5e9">Check socket owners and changed files against recent</text>
+<text x="630" y="375" fill="#d9e5e9">installations. For unexpected activity, disconnect</text>
+<text x="630" y="395" fill="#d9e5e9">from untrusted networks and preserve local evidence</text>
+<text x="630" y="415" fill="#d9e5e9">before changing the system.</text>
+<text x="36" y="635" fill="#939fa9">j/k move   Enter details   f focus   r refresh   Space pause   l log   ? help   q quit</text>
+</g>
+</svg>

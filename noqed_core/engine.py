@@ -1,0 +1,157 @@
+"""Session state, cross-checks and stable machine-readable observations."""
+import os
+import pwd
+import time
+from collections import Counter
+from dataclasses import asdict, dataclass
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import List
+
+from . import guard, host, integrity, sensors
+from .model import Finding
+
+LEVELS = ("high", "review", "unknown", "ok", "info")
+DRIFT = {"integrity.added", "integrity.removed", "integrity.changed"}
+
+
+def state_path():
+    uid = os.geteuid()
+    if uid == 0:
+        return Path("/var/lib/noqed")
+    try:
+        home = Path(pwd.getpwuid(uid).pw_dir)
+    except KeyError:
+        raise ValueError("Cannot locate this user's home directory") from None
+    if not home.is_absolute() or home == Path("/"):
+        raise ValueError("A home directory is required for a user baseline")
+    return home / ".local/state/noqed"
+
+
+def _line(path):
+    try:
+        with open(path, "rb") as stream:
+            return stream.readline(160).decode("utf-8", "replace").strip()
+    except OSError:
+        return ""
+
+
+def machine():
+    distribution = "Linux"
+    try:
+        with open("/etc/os-release", "rb") as stream:
+            lines = stream.read(8192).decode("utf-8", "replace").splitlines()
+        for line in lines:
+            if line.startswith("PRETTY_NAME="):
+                distribution = line.split("=", 1)[1].strip('"')[:40]
+                break
+    except OSError:
+        pass
+    model = _line("/sys/class/dmi/id/product_version")
+    if "thinkpad" in model.lower():
+        distribution = model[:25] + " / " + distribution
+    return distribution
+
+
+def power():
+    for bat in ("BAT0", "BAT1"):
+        prefix = "/sys/class/power_supply/" + bat
+        value = _line(prefix + "/capacity")
+        if value.isascii() and value.isdigit() and 0 <= int(value) <= 100:
+            status = _line(prefix + "/status")
+            return "BAT " + value + "%" + (" +" if status == "Charging" else "")
+    return ""
+
+
+@dataclass
+class Report:
+    timestamp: str
+    duration_ms: int
+    scope: str
+    findings: List[Finding]
+
+    @property
+    def counts(self):
+        return Counter(row.level for row in self.findings)
+
+    def json(self):
+        return {"schema": 1, **asdict(self), "counts": dict(self.counts)}
+
+
+def report(rows, start):
+    return Report(datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                  round((time.monotonic() - start) * 1000),
+                  "root" if os.geteuid() == 0 else "user",
+                  sorted(rows, key=lambda f: LEVELS.index(f.level)))
+
+
+def correlate(rows, new):
+    """Require corroboration, while leaving the individual evidence visible."""
+    alerts = {r.code for r in rows if r.level in ("high", "review")}
+    signals = []
+    if new and alerts & DRIFT:
+        signals.append(Finding("signal.exposure", "Network", "high",
+                        "New binding and changed files",
+                        "A non-loopback binding appeared since monitoring began, and tracked "
+                        "files differ from the saved baseline. Their timing may be unrelated.",
+                        "Check socket owners and changed files against recent installations. "
+                        "For unexpected activity, disconnect from untrusted networks and "
+                        "preserve local evidence before changing the system."))
+    higher_risk = any(r.level == "high" and r.code in DRIFT | {"auth.window"} for r in rows)
+    if "auth.window" in alerts and alerts & DRIFT and higher_risk:
+        signals.append(Finding("signal.access", "Access", "high", "Sign-in activity and file changes",
+                        "Recent sign-in activity coincides with drift from the saved baseline. "
+                        "This does not establish that the events are related.",
+                        "Validate the sessions and file changes separately. Keep the original "
+                        "baseline until both have been explained."))
+    return signals
+
+
+class Monitor:
+    """One instance per interactive or scheduled monitoring session."""
+
+    def __init__(self, activity=None):
+        self.reference = {}
+        self.activity = activity
+
+    def collect(self):
+        start = time.monotonic()
+        rows = []
+        if self.activity is not None:
+            rows.extend(self.activity.drain())
+        for group, probe in (
+            ("System", host.scan), ("Kernel", guard.scan),
+            ("Integrity", lambda: integrity.check(state_path())),
+            ("Network", sensors.firewall), ("Access", sensors.auth),
+        ):
+            try:
+                rows.extend(probe())
+            except (ValueError, OSError) as error:
+                rows.append(Finding("probe." + group.lower(), group, "unknown",
+                                    group + " check failed", str(error),
+                                    "Verify local access and rerun noqed scan."))
+        tables = {}
+        network, _ = sensors.network(tables=tables)
+        rows.extend(network)
+        new = set()
+        for name, sockets in tables.items():
+            # Learn each table only on its first complete observation.
+            new.update(sockets - self.reference.setdefault(name, sockets))
+        if new:
+            rows.append(Finding("net.new", "Network", "review",
+                                f"{len(new)} new binding{'s' if len(new) != 1 else ''} this session", sensors.summarize(new),
+                                "Inspect sudo ss -lntup. Compare service starts with planned "
+                                "changes. UDP ports can change during ordinary use."))
+        rows.extend(correlate(rows, new))
+        return report(rows, start)
+
+
+def changes(previous, current):
+    before = {r.code: r for r in previous.findings} if previous else {}
+    now = {r.code: r for r in current.findings}
+    for r in current.findings:
+        if r != before.get(r.code):
+            yield "changed" if r.code in before else "observed", r
+    for r in before.values():
+        if r.code not in now:
+            yield "no-longer-reported", r
