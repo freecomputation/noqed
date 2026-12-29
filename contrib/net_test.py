@@ -3,6 +3,7 @@ import os
 import socket
 import subprocess
 import sys
+import time
 from contextlib import ExitStack
 from pathlib import Path
 
@@ -125,6 +126,19 @@ def exercise(peer, stack):
     if shield.TABLE in run([NFT, "list", "tables"]):
         raise RuntimeError("Temporary table was not released")
     check("After release", True)
+
+    # Exercise automatic expiry with the same rules and a short test-only lease.
+    short = shield.RULES.replace("timeout 15m", "timeout 5s")
+    if short.count("timeout 5s") != 2:
+        raise RuntimeError("Unexpected timed set")
+    subprocess.run([NFT, "-f", "-"], input=short.encode(), check=True, timeout=5)
+    shield.inspect_table(installing=True)
+    ask(peer, "udp4")
+    if receive(servers["udp4"]) is not None:
+        raise RuntimeError("Short filter was inactive before expiry")
+    time.sleep(5)
+    check("After kernel expiry", True)
+    shield.change(release=True)
 
 
 def main():

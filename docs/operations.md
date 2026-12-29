@@ -2,7 +2,7 @@
 
 ## Start with the current account
 
-Run `./noqed scan --brief`. Open `./noqed`, press **f** to focus on uncertain or actionable findings, then press **Enter** for the evidence. The dashboard and `watch` take a sample every 60 seconds by default. The interval accepts 10 through 3600 seconds. Directory events can trigger earlier checks, with a three-second minimum pause between automatic scans. On battery, try `./noqed dashboard --interval 120`.
+Run `./noqed plan` for priorities or `./noqed scan --brief` for individual findings. Open `./noqed`, press **f** to focus on uncertain or actionable findings, then press **Enter** for the evidence. The dashboard and `watch` take a sample every 60 seconds by default. The interval accepts 10 through 3600 seconds. Directory events can trigger earlier checks, with a three-second minimum pause between automatic scans. On battery, try `./noqed dashboard --interval 120`.
 
 A regular account can monitor its own startup files and visible system settings. Kernel restrictions and filesystem permissions affect coverage. Root checks use root's home directory. To monitor your personal shell startup and SSH settings, keep a user monitor even when you run occasional administrator scans.
 
@@ -30,6 +30,8 @@ journalctl --user -u noqed.service -f
 
 This installs a self-contained Python application at `~/.local/bin/noqed` and a user unit at `~/.config/systemd/user/noqed.service`. The unit follows the user manager's lifetime, runs at low CPU and I/O priority and requests a 96 MiB memory limit. The system's cgroup configuration determines whether the limit is enforced. It samples every 90 seconds, responds to watched directory events and sends changes to the user journal with evidence and advice omitted. It never applies a policy. A separate dashboard has its own session history.
 
+The service enables `watch --notify`. If `/usr/bin/notify-send` and the current user's desktop bus are available, a new or changed high finding triggers a generic alert. Alerts are limited to one per five minutes. The message contains no filenames, account information or addresses. A missing notification service leaves journal monitoring running. For terminal-only use, run `./noqed watch --brief` directly. Notification support is restricted to unprivileged sessions.
+
 To update, review the new source, repeat `make install-user`, reload the manager and restart the service. To stop monitoring use `systemctl --user disable --now noqed.service`. Removing the executable and unit leaves the baseline in place. Do not use a user-writable installation for unattended root execution.
 
 ## Read the evidence
@@ -47,7 +49,7 @@ Only run privileged operations from a trusted, reviewed copy of Noqed. The dashb
 
 ### Kernel profile
 
-Preview with `./noqed harden`. The [five kernel settings](kernel.md) have an explicit `--apply` step and a separate preview and undo flow. Noqed leaves the advisory log, pointer, ptrace and BPF settings alone.
+Preview with `./noqed harden`. The [five kernel settings](kernel.md) have an explicit `--apply` step and a separate preview and undo flow. The optional `./noqed persist` preview shows the stricter profile for subsequent boots. Installing or removing it does not reload live settings. Noqed leaves the advisory log, pointer, ptrace and BPF settings alone.
 
 ### Temporary inbound shield
 
@@ -58,9 +60,9 @@ Use this only at the machine's local console. New SSH connections, LAN sharing, 
 3. Inspect current set elements, expiry and counters using `sudo nft list table inet noqed_guard`.
 4. Release early or clean up after expiry with `sudo ./noqed shield --release`. Check the table again. Release requires the expected table structure and rule tags. If these differ, inspect the table manually. Avoid concurrent firewall edits.
 
-The input hook keeps loopback, established and related flows and DHCP client port pairs. Its final rule drops other inbound TCP and UDP while the corresponding protocol elements remain in the set. It leaves outbound traffic, forwarding, ICMP and other protocols to existing controls. It cannot stop an established session or block all routes off the laptop.
+The input hook permits loopback, connections tracked as established or related, DHCP client port pairs and TCP acknowledgments without SYN. That last exception allows established TCP sessions that predate connection tracking to continue. Its final rule drops remaining inbound TCP and UDP while the corresponding protocol elements are in the set. Existing UDP traffic without tracked state can be interrupted. It leaves outbound traffic, forwarding, ICMP and other protocols to existing controls. It cannot stop an established session or block all routes off the laptop.
 
-The kernel expires the two elements after 15 minutes even if the launcher exits. An empty table structure stays until release or normal reboot. Release it before activating again. Noqed does not flush the machine's ruleset or write persistent firewall configuration. Do not export the temporary table into startup rules. Other firewall managers can replace or override runtime policy.
+The kernel expires the two elements after 15 minutes even if the launcher exits. The inactive table structure stays until release or normal reboot. Release it before activating again. Noqed does not flush the machine's ruleset or write persistent firewall configuration. Do not export the temporary table into startup rules. Other firewall managers can replace or override runtime policy.
 
 ## Reporting and resource limits
 
@@ -70,7 +72,7 @@ The kernel expires the two elements after 15 minutes even if the launcher exits.
 
 - The [integrity scope](../noqed_core/integrity.py) covers selected configuration and startup paths. Limits are 4,096 entries, 2 MiB per regular file, 16 MiB of file data and eight directory levels. Links are fingerprinted without following the target. ACLs, extended attributes and arbitrary executables fall outside the comparison.
 - [Directory events](../noqed_core/activity.py) cover direct entries in selected existing directories, including SSH and autostart paths. Noqed avoids watching the entire home directory. New directories join on refresh. Queue overflow or a lost watch produces an unknown finding. Events can coalesce and the dashboard retains at most 80 recent changes in memory.
-- Socket reads stop at 16,384 rows per table. Each external helper has a three-second budget and a 512 KiB combined output limit. Noqed uses fixed local commands and performs no DNS lookups or network probes.
+- Socket reads stop at 16,384 rows per table. Routine system queries have a three-second budget per helper and a 512 KiB combined output limit. The [on-demand package checks](packages.md) have longer deadlines. [Privileged executable comparisons](privilege.md) use a separate reference. Noqed uses fixed local commands and performs no DNS lookups or network probes.
 
 ## Validation
 
@@ -79,7 +81,7 @@ make check
 ./contrib/check-shield.sh
 ```
 
-The first command runs the standard-library suite, builds `build/noqed` and smoke-tests both launchers. The ordinary tests use isolated files for kernel changes and simulate nftables commands. The second command is separate. It requires a non-root account, nftables and permitted unprivileged user and network namespaces. It checks the timed rules and removal in a temporary network namespace. It refuses root and exits 77 when nftables is absent. It does not test packet delivery or wait for a full timeout.
+The first command runs the standard-library suite, builds `build/noqed` and smoke-tests both launchers. The ordinary tests use isolated files for kernel changes and simulate nftables commands. The second command is separate. It requires a non-root account, nftables and permitted unprivileged user and network namespaces. It connects two disposable namespaces with a virtual cable and tests TCP and UDP delivery on IPv4 and IPv6 before activation, during filtering and after release. It also checks loopback, a pre-existing TCP session and kernel expiry with a shortened five-second test lease. It requires iproute2, IPv6 and virtual Ethernet support. It refuses root and exits 77 when nftables is absent.
 
 On the target ThinkPad, verify keyboard navigation, suspend/resume, power reporting and idle usage. Compare network and storage findings with the native tools. Confirm file-event handling using a disposable test account. Check the privileged preview before considering any change. Validate the shield in an isolated environment before using it on a working laptop.
 

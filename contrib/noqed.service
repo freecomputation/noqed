@@ -5,7 +5,7 @@ ConditionFileIsExecutable=%h/.local/bin/noqed
 
 [Service]
 Type=simple
-ExecStart=%h/.local/bin/noqed watch --interval 90 --brief --summary
+ExecStart=%h/.local/bin/noqed watch --interval 90 --brief --summary --notify
 Restart=on-failure
 RestartSec=30
 NoNewPrivileges=yes

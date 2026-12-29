@@ -2,7 +2,7 @@
 
 Noqed supports a local operator who already has access to a Linux workstation. It does not accept remote commands, expose a management port, install a kernel module or transmit reports to a service. It uses the current account's permissions. It has no internal elevation mechanism.
 
-The dashboard, scans and watch mode only inspect the machine. Initialization writes a private reference. Kernel changes require a separate administrator action. The temporary shield needs nftables privileges and local confirmation to activate. Noqed never automatically disconnects a host, kills a process, edits a login policy or accepts observed changes as trusted.
+The dashboard, scans and watch mode only inspect the machine. Initialization writes a private reference. Optional desktop alerts use a fixed local message. The boot profile requires explicit installation and never reloads live configuration. Kernel changes require a separate administrator action. The temporary shield needs nftables privileges and local confirmation to activate. Noqed never automatically disconnects a host, kills a process, edits a login policy or accepts observed changes as trusted.
 
 ## What to trust
 

@@ -8,7 +8,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import List
 
-from . import guard, host, integrity, sensors
+from . import guard, host, integrity, persist, sensors
 from .model import Finding
 
 LEVELS = ("high", "review", "unknown", "ok", "info")
@@ -130,6 +130,7 @@ class Monitor:
                 rows.append(Finding("probe." + group.lower(), group, "unknown",
                                     group + " check failed", str(error),
                                     "Verify local access and rerun noqed scan."))
+        rows.extend(persist.status())
         tables = {}
         network, _ = sensors.network(tables=tables)
         rows.extend(network)

@@ -33,7 +33,7 @@ class EngineTests(unittest.TestCase):
 
     def test_network_reference_is_per_complete_table_and_session(self):
         with ExitStack() as ctx:
-            for target in ("host.scan", "guard.scan", "integrity.check", "sensors.auth",
+            for target in ("host.scan", "guard.scan", "persist.status", "integrity.check", "sensors.auth",
                            "sensors.firewall"):
                 ctx.enter_context(patch("noqed_core.engine." + target, return_value=[]))
             ctx.enter_context(patch.object(engine, "state_path", return_value=Path("/unused")))
