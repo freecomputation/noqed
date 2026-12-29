@@ -59,7 +59,13 @@ if [[ $stage == enroll ]]; then
     check_state
     test -s /home/desktop/.local/state/noqed/baseline.json
     test -s /var/lib/noqed/boot/baseline.json
-    sha256sum /var/lib/noqed/boot/baseline.json /var/lib/noqed/baseline.json /home/desktop/.local/state/noqed/baseline.json \
+    for state in /var/lib/noqed /home/desktop/.local/state/noqed; do
+        test -s "$state/persistence/baseline.json"
+        test -s "$state/peripherals/baseline.json"
+    done
+    sha256sum /var/lib/noqed/{persistence,peripherals}/baseline.json \
+        /home/desktop/.local/state/noqed/{persistence,peripherals}/baseline.json \
+        /var/lib/noqed/boot/baseline.json /var/lib/noqed/baseline.json /home/desktop/.local/state/noqed/baseline.json \
         "$app" > /opt/fixture/original.sha256
 else
     check_state
@@ -67,6 +73,62 @@ else
     test "$(field noqed.service NRestarts)" = 0
     test "$(field noqed-home.service NRestarts)" = 0
     last=$(field noqed.service WatchdogTimestampMonotonic)
+    # A confined desktop command gets only a temporary input copy. No host
+    # network, private home, display or D-Bus connection should be reachable.
+    runuser -u desktop -- touch /home/desktop/private-test
+    printf 'public test' > /opt/fixture/data
+    runuser -u desktop -- "$app" confine --apply --input /opt/fixture/data -- /usr/bin/python3 -I -c '
+import os, pathlib, socket
+assert not os.path.exists("/home/desktop/private-test")
+assert not os.path.exists("/run/dbus") and not os.path.exists("/etc/shadow")
+assert "DISPLAY" not in os.environ
+assert pathlib.Path("/input").read_text() == "public test"
+assert "NoNewPrivs:\t1" in pathlib.Path("/proc/self/status").read_text()
+try:
+    pathlib.Path("/input").write_text("edited")
+except OSError:
+    pass
+else:
+    raise RuntimeError("expected a read-only input")
+try:
+    socket.socket()
+except PermissionError:
+    pass
+else:
+    raise RuntimeError("offline socket was allowed")
+pathlib.Path("temporary-test").write_text("discard")
+print("Offline application profile verified")
+'
+    test "$(cat /opt/fixture/data)" = "public test"
+    test ! -e /home/desktop/temporary-test
+    runuser -u desktop -- "$app" confine --apply -- /usr/bin/python3 -I -c \
+        'import os; assert not os.path.exists("temporary-test")'
+    # A USB hold leaves the attached keyboard alone. Trigger the timer's
+    # service early to exercise the same release command without waiting 15 min.
+    "$app" devices check --strict
+    bus=/sys/bus/usb/devices
+    grep -l '^03$' "$bus"/*:*/bInterfaceClass > /run/keyboards
+    test -s /run/keyboards
+    sha256sum "$bus"/usb*/authorized_default > /run/usb-before
+    printf 'LOCAL\n' | script -qec "$app usb-guard --apply" /dev/null
+    for hub in "$bus"/usb*/authorized_default; do test "$(cat "$hub")" = 0; done
+    while read -r interface; do test "$(cat "$(dirname "$interface")/authorized")" = 1; done < /run/keyboards
+    token=$(python3 -c 'import json;print(json.load(open("/run/noqed-usb/lease.json"))["token"])')
+    systemctl is-active --quiet "noqed-usb-$token.timer"
+    systemctl start "noqed-usb-$token.service"
+    sha256sum --check /run/usb-before
+    test ! -e /run/noqed-usb/lease.json
+    echo "USB hold, existing HID authorization and timer release verified"
+
+    # Verify a harmless new desktop launch point is reported without starting it.
+    testdir=/home/desktop/.local/share/dbus-1/services
+    runuser -u desktop -- mkdir -p "$testdir"
+    runuser -u desktop -- touch "$testdir/fixture.service"
+    runuser -u desktop -- "$app" persistence check --json > /run/startup.json
+    python3 -c 'import json; assert any(r["code"]=="persistence.added" for r in json.load(open("/run/startup.json"))["findings"])'
+    runuser -u desktop -- rm "$testdir/fixture.service"
+    runuser -u desktop -- rmdir "$testdir"
+    echo "New desktop activation file reported"
     # A test-only interface gives the policy loop a fresh control to manage.
     dev=test0
     if ! ip link add test0 type dummy; then

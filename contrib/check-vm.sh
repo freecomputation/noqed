@@ -8,7 +8,7 @@ work=$(mktemp -d)
 root=$work/root
 trap 'sudo rm -rf -- "$work"' EXIT
 mkdir "$root"
-pkgs=systemd-sysv,dbus,udev,util-linux,procps,python3,nftables,iproute2,kmod
+pkgs=systemd-sysv,dbus,udev,util-linux,procps,python3,nftables,iproute2,kmod,bubblewrap,libseccomp2
 pkgs+=,linux-image-virtual,initramfs-tools,e2fsprogs,ca-certificates
 mirror=http://archive.ubuntu.com/ubuntu
 sudo mmdebstrap --mode=unshare --variant=minbase --include="$pkgs" \
@@ -33,6 +33,7 @@ test -w "$work/disk"
 for stage in enroll restart; do
     echo "Booting isolated $stage test"
     timeout 390 qemu-system-x86_64 -accel tcg -cpu max -m 1536 -smp 2 \
+        -device qemu-xhci,id=usb -device usb-kbd,bus=usb.0 \
         -display none -monitor none -serial stdio -nic none -no-reboot \
         -drive file="$work/disk",format=raw,if=virtio \
         -kernel "$work/vmlinuz" -initrd "$work/initrd.img" \

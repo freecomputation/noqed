@@ -6,6 +6,7 @@ import struct
 import time
 from pathlib import Path
 
+from . import persistence
 from .integrity import _SYSTEM, _describe, _directory
 from .model import Finding
 
@@ -18,7 +19,7 @@ _UNMOUNT, _OVERFLOW, _IGNORED = 0x2000, 0x4000, 0x8000
 _ONLYDIR = 0x01000000
 _MASK = (_ONLYDIR | _MODIFY | _ATTRIB | _CLOSE_WRITE | _FROM | _TO |
          _CREATE | _DELETE | _DELETE_SELF | _MOVE_SELF)
-_ETC = {p.split("/")[1] for p in _SYSTEM if p.startswith("etc/")}
+_ETC = {p.split("/")[1] for p in _SYSTEM if p.startswith("etc/")} | persistence.ETC_NAMES
 _SSH = {"authorized_keys", "authorized_keys2", "rc", "config"}
 _DIRECTORIES = """
 etc/sudoers.d etc/pam.d etc/polkit-1/rules.d etc/ssh/sshd_config.d
@@ -55,6 +56,7 @@ def _targets():
         for folder in _FOLDERS:
             yield folder.lstrip("/"), folder, None
     yield "etc", "/etc", _ETC
+    yield from persistence.watch_targets()
     yield "etc/ssh", "/etc/ssh", {"sshd_config", "sshd_config.d", "sshrc", "ssh_config"}
     for path in _DIRECTORIES:
         yield path, "/" + path, None

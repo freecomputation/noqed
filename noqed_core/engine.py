@@ -8,11 +8,12 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import List
 
-from . import guard, host, integrity, persist, platform_info, sensors
+from . import apps, confine, guard, host, integrity, peripherals, persist, persistence, platform_info, sensors
 from .model import Finding
 
 LEVELS = ("high", "review", "unknown", "ok", "info")
-DRIFT = {"integrity.added", "integrity.removed", "integrity.changed"}
+DRIFT = {prefix + "." + change for prefix in ("integrity", "persistence")
+         for change in ("added", "removed", "changed")}
 EXPOSURE_WINDOW = 300
 
 
@@ -125,7 +126,8 @@ class Monitor:
         current = {name: tables[name] - self.reference[name]
                    for name in ("tcp", "tcp6") if name in tables}
         if not any(r.code in ("integrity.missing", "integrity.invalid",
-                              "integrity.unavailable", "probe.integrity") for r in rows):
+                              "integrity.unavailable", "probe.integrity", "persistence.invalid",
+                              "probe.persistence") for r in rows):
             # High drift is grouped by kind. A change to the displayed list of
             # ordinary files within an existing high finding must not reset its age.
             current["drift"] = {r.code for r in rows if r.level == "high" and r.code in DRIFT}
@@ -154,15 +156,18 @@ class Monitor:
             if self.check_service:
                 rows.extend(supervision())
         rows.extend(platform_info.scan())
-        for group, probe in (
-            ("System", host.scan), ("Kernel", guard.scan),
-            ("Integrity", lambda: integrity.check(state_path())),
-            ("Network", sensors.firewall), ("Access", sensors.auth),
+        for group, code, probe in (
+            ("System", "system", host.scan), ("Kernel", "kernel", guard.scan),
+            ("System", "apps", apps.scan), ("System", "confine", confine.scan),
+            ("Integrity", "persistence", lambda: persistence.check(state_path())),
+            ("System", "devices", lambda: peripherals.check(state_path())),
+            ("Integrity", "integrity", lambda: integrity.check(state_path())),
+            ("Network", "network", sensors.firewall), ("Access", "access", sensors.auth),
         ):
             try:
                 rows.extend(probe())
             except (ValueError, OSError) as error:
-                rows.append(Finding("probe." + group.lower(), group, "unknown",
+                rows.append(Finding("probe." + code, group, "unknown",
                                     group + " check failed", str(error),
                                     "Verify local access and rerun noqed scan."))
         rows.extend(persist.status())

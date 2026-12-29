@@ -10,7 +10,7 @@ import uuid
 from contextlib import contextmanager
 from pathlib import Path
 
-from . import boot, bundle, guard, integrity, privilege, units
+from . import boot, bundle, guard, integrity, peripherals, persistence, privilege, units
 from .engine import state_path
 from .local import run
 from .model import Finding
@@ -175,17 +175,50 @@ def _bootstrap(uid):
         startup = boot.create(state_path())
     if any(r.code == "boot.invalid" for r in startup):
         raise ValueError("Review the existing boot reference before setup")
+    extras = prepare_extra()
+    _home(uid, "prepare-home")
+    return results + inventory + startup + extras
+
+
+def prepare_extra():
+    """Enroll only missing 0.5 inventories when the operator explicitly requests it."""
+    state = state_path()
+    rows = []
+    for name, inventory in (("persistence", persistence), ("peripherals", peripherals)):
+        current = inventory.check(state)
+        if any(r.code == name + ".invalid" for r in current):
+            raise ValueError(f"Inspect the existing {name} reference before enrollment")
+        if any(r.code == name + ".missing" for r in current):
+            current = inventory.create(state)
+        rows.extend(current)
+    return rows
+
+
+def enroll():
+    with _locked() as (app, system):
+        uid, network, installed = _verify(app, system)
+        _check_units(uid, network)
+        if installed != bundle.build():
+            raise ValueError("Update the installed program before enrolling new references")
+        rows = prepare_extra()
+        _home(uid, "prepare-extra")
+        if uid:
+            rows.append(_item("account", "Desktop enrollment checked", f"Account UID {uid}.",
+                              "Check ./noqed scan --brief for account-specific coverage."))
+        return rows
+
+
+def _home(uid, operation):
     if uid:
         # This subprocess never receives administrative privileges or the caller's environment.
         account = pwd.getpwuid(uid)
         try:
             run(["/usr/bin/setpriv", f"--reuid={uid}", f"--regid={account.pw_gid}",
-                 "--clear-groups", "--no-new-privs", units.APP, "prepare-home"], timeout=60)
+                 "--clear-groups", "--no-new-privs", units.APP, operation], timeout=60)
         except OSError as exc:
             raise OSError("Desktop enrollment failed. Run ./noqed scan as the desktop user "
                           "and inspect ownership and permissions on ~/.local/state/noqed "
                           "and its parents. Check /usr/bin/setpriv.") from exc
-    return results + inventory + startup
 
 
 def _unexpected_source(name, info):
@@ -337,6 +370,9 @@ def update(*, rollback=False):
             raise ValueError("No previous application to restore")
         if new == old:
             return [_item("unchanged", "Application unchanged", "The selected copy is already installed.")]
+        from . import usb_guard
+        if usb_guard.pending(ROOT):
+            raise ValueError("Release the USB hold before changing the installed program")
         running = [n for n in units.enabled(uid) if n.endswith(".service")
                    and _unit_info(n).get("ActiveState") == "active"]
         _switch(app, old, new, previous, uid, network)
@@ -426,9 +462,10 @@ def status():
 def preview(command, network=False):
     text = {
         "setup": ("Start a boot service, monitor the invoking desktop account when using sudo, "
-                  "record missing system, boot and privilege references, enforce kernel and IPv4 redirect, source-route and SYN-cookie policies, and schedule deeper checks."
+                  "record missing system, boot, privilege, startup and device references, enforce kernel and IPv4 redirect, source-route and SYN-cookie policies, and schedule deeper checks."
                   + (" Block unsolicited inbound TCP and UDP across reboots." if network else
                      " Existing firewall rules remain in control.")),
+        "enroll": "Establish only missing USB and startup references for root and the installed desktop account. Verify current devices and files independently first.",
         "disable": "Stop services and timers. Release managed rules and restore eligible same-boot controls.",
         "update": "Replace the installed application with this local build, keeping one previous copy.",
         "rollback": "Restore the previous installed application and restart active monitoring.",

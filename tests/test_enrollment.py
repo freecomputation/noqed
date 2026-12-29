@@ -23,6 +23,7 @@ class EnrollmentTests(unittest.TestCase):
         self.work = Path(stack.enter_context(tempfile.TemporaryDirectory()))
         self.state = self.work / "state"
         self.state.mkdir(mode=0o700)
+        stack.enter_context(patch.object(deploy, "prepare_extra", return_value=[]))
         self.empty = stack.enter_context(patch.object(deploy, "prepare_reference", return_value=[]))
         for module in (cli, deploy):
             stack.enter_context(patch.object(module, "state_path", return_value=self.state))
