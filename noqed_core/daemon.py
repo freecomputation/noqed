@@ -97,8 +97,18 @@ def _status(current, ready, logged):
             f"{counts['unknown']} unknown" + "".join(" | " + r for r in reasons))
 
 
+def _suspend_offset(now):
+    # Linux BOOTTIME includes suspend. The monotonic clock used for watchdog
+    # deadlines and cooldowns excludes it. Neither follows wall-clock edits.
+    try:
+        return time.clock_gettime(time.CLOCK_BOOTTIME) - now
+    except (AttributeError, OSError, ValueError):
+        return None
+
+
 def _run(channel, stopping, activity, firewall, heartbeat):
-    monitor = Monitor(activity, check_service=False)
+    monitor = Monitor(activity, check_service=False, installed=True)
+    offset = None
     kernel, rules, observations = [], [], []
     previous = None
     ready = False
@@ -106,6 +116,12 @@ def _run(channel, stopping, activity, firewall, heartbeat):
     ping_at = float("inf")
     while not stopping():
         now = time.monotonic()
+        measured = _suspend_offset(now)
+        if measured is not None:
+            if offset is not None and measured - offset >= 1.0:
+                # Reconcile promptly when a laptop moves networks during sleep.
+                repair_at = now
+            offset = measured
         if now >= repair_at:
             kernel, _ = _collect("kernel", "Kernel", _kernel, kernel)
             if firewall and not stopping():

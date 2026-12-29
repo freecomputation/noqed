@@ -97,7 +97,8 @@ def correlate(rows, new):
 class Monitor:
     """One instance per interactive or scheduled monitoring session."""
 
-    def __init__(self, activity=None, *, check_service=True):
+    def __init__(self, activity=None, *, check_service=True, installed=False):
+        self.installed = installed
         self.check_service = check_service
         self.reference = {}
         self.activity = activity
@@ -107,9 +108,14 @@ class Monitor:
         rows = []
         if self.activity is not None:
             rows.extend(self.activity.drain())
-        if self.check_service and Path("/usr/local/lib/noqed/install.json").is_file():
-            from .deploy import supervision
-            rows.extend(supervision())
+        # Once enrolled, loss of the manifest must itself remain visible.
+        if self.check_service and not self.installed:
+            self.installed = Path("/usr/local/lib/noqed/install.json").is_file()
+        if self.installed:
+            from .deploy import installation, supervision
+            rows.extend(installation())
+            if self.check_service:
+                rows.extend(supervision())
         rows.extend(platform_info.scan())
         for group, probe in (
             ("System", host.scan), ("Kernel", guard.scan),

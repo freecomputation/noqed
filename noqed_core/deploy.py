@@ -39,7 +39,7 @@ def _ctl(*args):
 
 def _unit_info(name):
     raw = _ctl("show", name, "--property=ActiveState,SubState,UnitFileState,StatusText,"
-               "FragmentPath,DropInPaths,Result")
+               "FragmentPath,DropInPaths,NeedDaemonReload,Result")
     return dict(line.split("=", 1) for line in raw.splitlines() if "=" in line)
 
 
@@ -178,11 +178,15 @@ def _bootstrap(uid):
     return results + inventory
 
 
+def _unexpected_source(name, info):
+    return (info.get("FragmentPath") != "/etc/systemd/system/" + name
+            or bool(info.get("DropInPaths")) or info.get("NeedDaemonReload") == "yes")
+
+
 def _check_units(uid, network):
     for name in units.definitions(uid, network):
         info = _unit_info(name)
-        if (info.get("FragmentPath") != "/etc/systemd/system/" + name
-                or info.get("DropInPaths")):
+        if _unexpected_source(name, info):
             raise ValueError(f"Unexpected systemd source or override for {name}")
 
 
@@ -348,10 +352,25 @@ def update(*, rollback=False):
                       "Installed SHA-256 " + _sha(new) + ". Existing references were preserved.")]
 
 
+def _installed_files():
+    with guard._directory(ROOT, *STORE) as app, guard._directory(ROOT, *SYSTEM) as system:
+        return _verify(app, system)
+
+
+def installation():
+    """Check root-owned files from each monitor without a systemd round trip."""
+    try:
+        _installed_files()
+    except (ValueError, OSError) as exc:
+        return [_item("integrity", "Automatic defense files unverified", str(exc),
+                      "Inspect the installation and compare it to a trusted copy. "
+                      "An update in progress can briefly affect this check.", "high")]
+    return []
+
+
 def status():
     try:
-        with guard._directory(ROOT, *STORE) as app, guard._directory(ROOT, *SYSTEM) as system:
-            uid, network, binary = _verify(app, system)
+        uid, network, binary = _installed_files()
     except FileNotFoundError:
         return [_item("absent", "System service is not installed", "Interactive checks remain available.",
                       "Preview the options with ./noqed setup.", "unknown")]
@@ -406,7 +425,8 @@ def supervision():
     watched = [units.MAIN] + [f"noqed-{t}.{s}" for t in units.TASKS for s in ("timer", "service")]
     advice = "Run ./noqed status and inspect the system journal for the affected service."
     try:
-        raw = _ctl("show", "--property=Id,ActiveState,UnitFileState,StatusText", *watched)
+        raw = _ctl("show", "--property=Id,ActiveState,UnitFileState,StatusText,"
+                   "FragmentPath,DropInPaths,NeedDaemonReload", *watched)
         results = {}
         for block in raw.strip().split("\n\n"):
             data = dict(line.split("=", 1) for line in block.splitlines() if "=" in line)
@@ -416,6 +436,9 @@ def supervision():
         findings = []
         for name in watched:
             state = results[name]["ActiveState"]
+            if _unexpected_source(name, results[name]):
+                findings.append(_item("source." + name, "Service definition needs review",
+                                      name, advice, "high"))
             if name == units.MAIN or name.endswith(".timer"):
                 if state != "active" or results[name].get("UnitFileState") != "enabled":
                     findings.append(_item(name, "Automatic protection inactive", name, advice, "high"))

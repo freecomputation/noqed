@@ -379,14 +379,34 @@ class DeployTests(unittest.TestCase):
         self.assertEqual(deploy._release(True)[0].level, "high")
         self.restore.assert_called_once()
 
+    def test_monitor_detects_application_change_or_manifest_loss(self):
+        deploy.setup(False)
+        self.assertEqual(deploy.installation(), [])
+        self.app.write_bytes(b"modified")
+        self.assertEqual(deploy.installation()[0].level, "high")
+        self.app.write_bytes(b"first")
+        self.meta.unlink()
+        self.assertEqual(deploy.installation()[0].code, "service.integrity")
+
+    def test_pending_reload_blocks_update_and_is_reported(self):
+        deploy.setup(False)
+        self.overrides[units.MAIN] = {"NeedDaemonReload": "yes"}
+        with self.assertRaises(ValueError):
+            deploy.update()
+        self.assertEqual(deploy.status()[0].code, "service.source")
+
     def test_desktop_monitor_shows_system_failures(self):
         blocks = [f"Id={name}\nActiveState=active\nUnitFileState=enabled"
                   for name in units.enabled(None)]
         blocks[0] += "\nStatusText=Degraded | 1 high, 0 review, 1 unknown"
         blocks.extend(f"Id=noqed-{task}.service\nActiveState=failed" for task in units.TASKS)
+        blocks = [block + "\nFragmentPath=/etc/systemd/system/" +
+                  block.splitlines()[0].split("=")[1] for block in blocks]
         self.ctl.side_effect = None
         self.ctl.return_value = "\n\n".join(blocks)
         findings = deploy.supervision()
         self.assertEqual([f.level for f in findings], ["high"] * 3)
+        self.ctl.return_value += "\nDropInPaths=/etc/override"
+        self.assertTrue(any("source." in f.code for f in deploy.supervision()))
         self.ctl.return_value = ""
         self.assertEqual(deploy.supervision()[0].level, "unknown")

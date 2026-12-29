@@ -39,7 +39,7 @@ sudo ./noqed setup --apply --firewall
 
 Confirm the firewall decision by typing `LOCAL`. Check the status again after reboot. Review degraded or missing controls and test your normal network workflow. Installation creates missing file references for root and the invoking desktop account and a root inventory of privileged executables. A first snapshot can include pre-existing compromise. Existing references are preserved.
 
-The [coordinator](docs/daemon.md) checks the managed controls about once a minute, restores supported settings and recreates a missing managed firewall table. It reports unexpected rules for inspection. The desktop monitor watches your account and can request generic local alerts. Daily privileged executable checks and weekly package audits run on AC power. Continue to install Trisquel security updates and review alerts.
+The [coordinator](docs/daemon.md) checks the managed controls about once a minute and after detected system resume. It restores supported settings and recreates a missing managed firewall table. It reports unexpected rules for inspection. The desktop monitor watches your account and can request generic local alerts. Daily privileged executable checks and weekly package audits run on AC power. Continue to install Trisquel security updates and review alerts.
 
 For monitoring alone, run `./noqed init` on a trusted system and use the [login monitor](docs/operations.md#install-an-optional-login-monitor). That mode makes no policy changes.
 

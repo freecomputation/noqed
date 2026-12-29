@@ -76,6 +76,29 @@ class TestDaemon(unittest.TestCase):
         self.assertEqual([0], [t for t, msg in self.messages if "READY=1" in msg])
         self.assertIn("STATUS=Monitoring", self.messages[0][1])
 
+    def test_resume_rechecks_network_and_kernel_before_periodic_deadline(self):
+        self.clock.CLOCK_BOOTTIME = 7
+        def boot_time(clock):
+            self.assertEqual(clock, 7)
+            return self.clock.now + (1800 if self.clock.now >= 5 else 0)
+        self.clock.clock_gettime = boot_time
+        times = []
+        self.rules.side_effect = lambda: times.append(self.clock.now) or [finding("firewall.input")]
+        self.loop(72, enabled=True)
+        self.assertEqual(len(times), 3)
+        self.assertEqual(times[0], 0)
+        self.assertTrue(5 <= times[1] <= 7)
+        self.assertEqual(times[2] - times[1], 60)
+        self.assertEqual(self.kernel.call_count, 3)
+        self.assertEqual(self.monitor.collect.call_count, 3)
+        self.assertEqual(sum("READY=1" in msg for _, msg in self.messages), 1)
+
+    def test_unavailable_boottime_keeps_periodic_work(self):
+        self.clock.CLOCK_BOOTTIME = 7
+        self.clock.clock_gettime = Mock(side_effect=OSError("unsupported"))
+        self.loop(65)
+        self.assertEqual(self.kernel.call_count, 2)
+
     def test_event_storm_is_debounced_and_cannot_delay_repairs(self):
         self.activity.ready.side_effect = lambda wait: True
         times = []

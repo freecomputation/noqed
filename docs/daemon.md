@@ -27,7 +27,20 @@ The root monitor checks the root account's files. Use the separate account
 monitor for the desktop user's startup files. A missing or incomplete reference
 remains visible. The agent never automatically approves differences.
 
-The policy deadline recurs every 60 seconds. Directory activity can trigger
+The policy deadline recurs every 60 seconds. Where Linux exposes
+[the suspend-aware boot clock](https://man7.org/linux/man-pages/man3/clock_gettime.3.html),
+the agent compares it with the monotonic clock. A gap of at least one second
+advances the next policy check to the first loop pass after resume. An idle
+loop waits at most two seconds at a time. Noqed cannot run while suspended
+or guarantee that it resumes before the network comes up.
+
+Both running monitors check the installed application, previous copy and
+unit files against the locally recorded digests and expected definitions.
+The desktop monitor also checks loaded system unit paths, overrides and
+pending service manager reloads. Local metadata can be rewritten by a
+privileged attacker. A software upgrade can briefly interrupt verification.
+
+Directory activity can trigger
 additional observations between deadlines, with a three-second cooldown. If
 events are unavailable, periodic checks continue. Long-running work can delay
 a deadline. Privileged executable checks and package verification run under
