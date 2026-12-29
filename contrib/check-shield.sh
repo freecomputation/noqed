@@ -7,4 +7,4 @@ if [ "$(id -u)" -eq 0 ] || [ ! -x /usr/sbin/nft ]; then
 fi
 cd "$(dirname "$0")/.."
 parent_net=$(readlink /proc/self/ns/net)
-timeout 50 unshare --user --map-root-user --net -- /usr/bin/python3 -I contrib/net_test.py "$parent_net"
+timeout 80 unshare --user --map-root-user --net -- /usr/bin/python3 -I contrib/net_test.py "$parent_net"

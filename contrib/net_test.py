@@ -38,10 +38,30 @@ def probe(family, proto, destination):
 def client():
     print("ready", flush=True)
     retained = None
+    responders = {}
     for line in sys.stdin:
         cmd = line.strip()
         if cmd == "configure":
             configure("nqclient", 2)
+            for version, family, addr in [("4", socket.AF_INET, "192.0.2.2"),
+                                          ("6", socket.AF_INET6, "2001:db8:1::2")]:
+                for label, proto in [("tcp", socket.SOCK_STREAM), ("udp", socket.SOCK_DGRAM)]:
+                    channel = socket.socket(family, proto)
+                    channel.settimeout(2)
+                    channel.bind((addr, PORT + 1))
+                    if proto == socket.SOCK_STREAM:
+                        channel.listen()
+                    responders[label + version] = channel
+        elif cmd.startswith("reply-"):
+            channel = responders[cmd[6:]]
+            if channel.type == socket.SOCK_STREAM:
+                connection, _ = channel.accept()
+                with connection:
+                    connection.settimeout(1)
+                    connection.sendall(connection.recv(4))
+            else:
+                packet, endpoint = channel.recvfrom(4)
+                channel.sendto(packet, endpoint)
         elif cmd == "continue":
             retained.sendall(b"same")
         else:
@@ -78,7 +98,7 @@ def receive(server):
 def exercise(peer, stack):
     # Import the code under test only after validating namespace separation.
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-    from noqed_core import shield
+    from noqed_core import shield, firewall
     from noqed_core.local import run
     from noqed_core.sensors import NFT
 
@@ -103,6 +123,19 @@ def exercise(peer, stack):
                 raise RuntimeError(f"Unexpected {name} delivery during {phase}")
         print(phase, "TCP/UDP delivery verified on IPv4 and IPv6", flush=True)
 
+    def outgoing():
+        for version, family, addr in [("4", socket.AF_INET, "192.0.2.2"),
+                                      ("6", socket.AF_INET6, "2001:db8:1::2")]:
+            for label, proto in [("tcp", socket.SOCK_STREAM), ("udp", socket.SOCK_DGRAM)]:
+                with socket.socket(family, proto) as channel:
+                    channel.settimeout(2)
+                    channel.connect((addr, PORT + 1))
+                    channel.sendall(b"ping")
+                    ask(peer, "reply-" + label + version)
+                    if channel.recv(4) != b"ping":
+                        raise RuntimeError("Expected a reply to an outbound request")
+        print("Outbound TCP and UDP with replies verified for IPv4 and IPv6", flush=True)
+
     check("Before filter", True)
     ask(peer, "tcp-keep")
     established = stack.enter_context(servers["tcp4"].accept()[0])
@@ -113,6 +146,7 @@ def exercise(peer, stack):
         subprocess.run([NFT, *options, "-f", "-"], input=shield.RULES.encode(), check=True, timeout=5)
     shield.inspect_table(installing=True)
     check("During filter", False)
+    outgoing()
     ask(peer, "continue")
     if established.recv(4) != b"same":
         raise RuntimeError("Established connection interrupted")
@@ -139,6 +173,19 @@ def exercise(peer, stack):
     time.sleep(5)
     check("After kernel expiry", True)
     shield.change(release=True)
+
+    firewall.preflight()
+    for _ in range(2):
+        if firewall.reconcile()[0].level == "high":
+            subprocess.run([NFT, "-j", "-a", "-n", "list", "table", "inet", firewall.TABLE])
+            raise RuntimeError("Workstation guard activation or read-back failed")
+        if firewall.inspect_table() is None:
+            raise RuntimeError("Missing workstation input table")
+    check("Workstation guard", False)
+    outgoing()
+    if firewall.release()[0].level == "high":
+        raise RuntimeError("Workstation guard could not be released")
+    check("After workstation guard", True)
 
 
 def main():
