@@ -103,6 +103,14 @@ class TestDaemon(unittest.TestCase):
         self.assertIn("changed OK firewall.input", log)
         self.assertNotIn("private", log + str(self.messages))
 
+    def test_empty_observation_never_signals_readiness(self):
+        self.monitor.collect.return_value = SimpleNamespace(findings=[])
+        self.loop(6)
+        self.assertEqual(2, self.monitor.collect.call_count)
+        for _, msg in self.messages:
+            self.assertNotIn("READY=1", msg)
+            self.assertIn("Monitor failed", msg)
+
     def test_startup_waits_for_a_monitor_pass(self):
         self.monitor.collect.side_effect = [
             OSError("private"), SimpleNamespace(findings=[finding("signal.x", "high")])]

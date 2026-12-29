@@ -69,7 +69,11 @@ class ServiceTests(unittest.TestCase):
         proc = subprocess.run(["systemd-analyze", "verify", *paths], capture_output=True,
                               text=True, timeout=15)
         self.assertEqual(proc.returncode, 0, proc.stderr)
-        self.assertNotIn("Unknown key", proc.stderr)
+        # systemd also parses unrelated installed units (e.g. snapd on Jammy).
+        # Fail on any unknown key in the generated units.
+        for line in proc.stderr.splitlines():
+            if any(name in line for name in units.definitions(1000, True)):
+                self.assertNotIn("Unknown key", line)
 
     def test_maintenance_reports_only_summary(self):
         item = Finding("dpkg.test", "Updates", "high", "Package mismatch", "private", "sensitive")
@@ -101,6 +105,7 @@ class ServiceTests(unittest.TestCase):
 from unittest.mock import patch
 from noqed_core import daemon
 from noqed_core.engine import Report
+from noqed_core.model import Finding
 import time
 
 class Idle:
@@ -113,7 +118,8 @@ class Idle:
 with patch.object(daemon.os, 'geteuid', return_value=0), patch.object(daemon, 'Activity', Idle), \\
         patch.object(daemon, '_kernel', return_value=[]), patch.object(daemon, '_firewall', return_value=[]), \\
         patch.object(daemon, 'Monitor') as monitor:
-    monitor.return_value.collect.return_value = Report('fixture', 1, 'root', [])
+    row = Finding('health', 'System', 'ok', 'Synthetic reading', 'read', 'none')
+    monitor.return_value.collect.return_value = Report('fixture', 1, 'root', [row])
     raise SystemExit(daemon.serve(firewall=True))
 """
         env = {"PATH": "/usr/bin:/bin", "NOTIFY_SOCKET": address, "WATCHDOG_USEC": "1500000"}
