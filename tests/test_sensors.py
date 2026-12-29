@@ -170,6 +170,39 @@ class CommandSensorTests(unittest.TestCase):
             self.assertEqual(findings["net.shield"].level, "info")
             self.assertIn(f"{len(protocols)} protocol", findings["net.shield"].evidence)
 
+    def test_verified_workstation_drops_replace_generic_warning(self):
+        from tests.test_firewall import INVENTORY, PRESENT, READ, full, sample
+
+        self.run.side_effect = [full(sample()), FileNotFoundError()]
+        with patch("noqed_core.firewall.run", side_effect=[PRESENT, full(sample())]) as inspect:
+            results = sensors.firewall()
+        self.assertEqual(inspect.call_args_list, [INVENTORY, READ])
+        self.assertEqual([(f.code, f.level) for f in results], [("net.filter", "info")])
+        self.assertIn("guard verified", results[0].title)
+        self.assertIn("TCP and UDP", results[0].evidence)
+
+    def test_changed_workstation_rule_is_not_trusted_by_name(self):
+        from tests.test_firewall import INVENTORY, PRESENT, READ, full, sample
+
+        altered = sample()
+        altered[-1]["rule"]["expr"][-1] = {"accept": None}
+        self.run.side_effect = [full(altered), "Status: active\nDefault: deny (incoming)\n"]
+        with patch("noqed_core.firewall.run", side_effect=[PRESENT, full(altered)]) as inspect:
+            results = {f.code: f for f in sensors.firewall()}
+        self.assertEqual(inspect.call_args_list, [INVENTORY, READ])
+        self.assertEqual(results["net.filter"].level, "high")
+        self.assertEqual(results["net.ufw"].level, "info")
+
+    def test_workstation_recheck_and_other_policies_are_independent(self):
+        lease = {"set": {"family": "inet", "table": "noqed_guard", "name": "noqed_15min_v1"}}
+        table = {"table": {"family": "inet", "name": "noqed_input"}}
+        self.run.return_value = json.dumps({"nftables": [table, lease] + nft_policy()})
+        with patch("noqed_core.firewall.inspect_table", side_effect=[None, TimeoutError(), 12]):
+            for level in ("unknown", "unknown", "info"):
+                results = {f.code: f.level for f in sensors.firewall()}
+                self.assertEqual(results, {"net.filter": level, "net.shield": "info",
+                                           "net.default": "info"})
+
     def test_auth_missing_and_malformed_journal(self):
         for response in (FileNotFoundError(), TimeoutError(), "bad", "{}",
                          event("login", [128]), event(42, "ignored")):

@@ -33,7 +33,7 @@ class EngineTests(unittest.TestCase):
 
     def test_network_reference_is_per_complete_table_and_session(self):
         with ExitStack() as ctx:
-            for target in ("host.scan", "guard.scan", "persist.status", "integrity.check", "sensors.auth",
+            for target in ("host.scan", "guard.scan", "persist.status", "platform_info.scan", "integrity.check", "sensors.auth",
                            "sensors.firewall"):
                 ctx.enter_context(patch("noqed_core.engine." + target, return_value=[]))
             ctx.enter_context(patch.object(engine, "state_path", return_value=Path("/unused")))
@@ -45,7 +45,7 @@ class EngineTests(unittest.TestCase):
                 return [], None
 
             ctx.enter_context(patch.object(sensors, "network", side_effect=probe))
-            monitor = engine.Monitor()
+            monitor = engine.Monitor(check_service=False)
             results = [monitor.collect().findings for _ in range(5)]
             self.assertEqual([len(rows) for rows in results], [0, 1, 1, 0, 0])
             self.assertEqual(results[1][0].code, "net.new")

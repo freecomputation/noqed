@@ -23,7 +23,7 @@ jobs:
           git checkout --quiet --detach FETCH_HEAD
       - name: Test code and both entry points
         run: make check PYTHON=/usr/bin/python3
-      - name: Exercise the temporary filter inside a disposable user network namespace
+      - name: Exercise both input filters in disposable network namespaces
         if: matrix.os == 'ubuntu-22.04'
         run: |
           if ! test -x /usr/sbin/nft; then

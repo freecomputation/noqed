@@ -26,6 +26,11 @@ def parser():
     app.add_argument("--version", action="version", version="Noqed " + __version__)
     commands = app.add_subparsers(dest="command", metavar="command")
     for name, help_text in (
+        ("setup", "preview or activate automatic defense at boot"),
+        ("status", "check the installation, watchdog and schedules"),
+        ("update", "install an updated local build and preserve the last version"),
+        ("rollback", "restore the previous installed application"),
+        ("disable", "stop automatic defense and release managed policy"),
         ("dashboard", "open the live, read-only console"),
         ("scan", "inspect this host once"),
         ("plan", "prioritize the next steps for this machine"),
@@ -56,6 +61,11 @@ def parser():
         if name in ("scan", "verify"):
             cmd.add_argument("--strict", action="store_true",
                              help="exit 1 on high, review or unknown findings")
+        if name in ("setup", "update", "disable", "rollback"):
+            cmd.add_argument("--apply", action="store_true", help="perform the action (root)")
+        if name == "setup":
+            cmd.add_argument("--firewall", action="store_true",
+                             help="guard new incoming TCP and UDP connections across reboots")
         if name in ("harden", "undo"):
             cmd.add_argument("--apply", action="store_true", help="write verified changes (root only)")
         if name == "privilege":
@@ -74,6 +84,12 @@ def parser():
             mode = cmd.add_mutually_exclusive_group()
             mode.add_argument("--apply", action="store_true", help="enable for 15 minutes (local root)")
             mode.add_argument("--release", action="store_true", help="remove the dedicated table (root)")
+    # Separate systemd entry points. Never invoked by an interactive default.
+    agent = commands.add_parser("agent")
+    agent.add_argument("--firewall", action="store_true")
+    commands.add_parser("prepare-home")
+    scheduled = commands.add_parser("maintenance")
+    scheduled.add_argument("task", choices=("privilege", "packages"))
     return app
 
 
@@ -83,6 +99,22 @@ def interactive():
 
 def execute(args):
     command = args.command or ("dashboard" if interactive() else "scan")
+    if command == "agent":
+        from .daemon import serve
+        return serve(firewall=args.firewall)
+    if command == "prepare-home":
+        from .deploy import prepare_reference
+        if os.geteuid() == 0:
+            raise ValueError("Home enrollment needs an unprivileged account")
+        prepare_reference()
+        return 0
+    if command == "maintenance":
+        from . import packages, privilege
+        start = time.monotonic()
+        rows = packages.verify() if args.task == "packages" else privilege.check(state_path())
+        result = report(rows, start)
+        output.emit(None, result, False, False, True)
+        return int(any(result.counts[k] for k in ("high", "review", "unknown")))
     if command == "dashboard":
         if not interactive():
             raise ValueError("A live terminal is required. Try noqed scan")
@@ -117,7 +149,19 @@ def execute(args):
     if command == "scan":
         result = Monitor().collect()
     else:
-        if command == "plan":
+        if command in ("setup", "status", "disable", "update", "rollback"):
+            from . import deploy
+            if command == "status":
+                rows = deploy.status()
+            elif not args.apply:
+                rows = deploy.preview(command, getattr(args, "firewall", False))
+            elif command == "setup":
+                rows = deploy.setup(args.firewall)
+            elif command == "disable":
+                rows = deploy.disable()
+            else:
+                rows = deploy.update(rollback=command == "rollback")
+        elif command == "plan":
             from .triage import prioritize
             rows = prioritize(Monitor().collect().findings)
         elif command == "verify":
@@ -151,6 +195,9 @@ def execute(args):
             raise ValueError("Unknown command")
         result = report(rows, start)
     output.display(result, getattr(args, "json", False), getattr(args, "brief", False))
+    if command in ("setup", "status", "disable", "update", "rollback"):
+        return int(bool(result.counts["high"] or
+                        (command == "status" and (result.counts["unknown"] or result.counts["review"]))))
     if getattr(args, "strict", False):
         return int(any(result.counts[k] for k in ("high", "review", "unknown")))
     return 0

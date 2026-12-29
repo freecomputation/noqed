@@ -8,7 +8,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import List
 
-from . import guard, host, integrity, persist, sensors
+from . import guard, host, integrity, persist, platform_info, sensors
 from .model import Finding
 
 LEVELS = ("high", "review", "unknown", "ok", "info")
@@ -37,20 +37,7 @@ def _line(path):
 
 
 def machine():
-    distribution = "Linux"
-    try:
-        with open("/etc/os-release", "rb") as stream:
-            lines = stream.read(8192).decode("utf-8", "replace").splitlines()
-        for line in lines:
-            if line.startswith("PRETTY_NAME="):
-                distribution = line.split("=", 1)[1].strip('"')[:40]
-                break
-    except OSError:
-        pass
-    model = _line("/sys/class/dmi/id/product_version")
-    if "thinkpad" in model.lower():
-        distribution = model[:25] + " / " + distribution
-    return distribution
+    return platform_info.machine()
 
 
 def power():
@@ -110,7 +97,8 @@ def correlate(rows, new):
 class Monitor:
     """One instance per interactive or scheduled monitoring session."""
 
-    def __init__(self, activity=None):
+    def __init__(self, activity=None, *, check_service=True):
+        self.check_service = check_service
         self.reference = {}
         self.activity = activity
 
@@ -119,6 +107,10 @@ class Monitor:
         rows = []
         if self.activity is not None:
             rows.extend(self.activity.drain())
+        if self.check_service and Path("/usr/local/lib/noqed/install.json").is_file():
+            from .deploy import supervision
+            rows.extend(supervision())
+        rows.extend(platform_info.scan())
         for group, probe in (
             ("System", host.scan), ("Kernel", guard.scan),
             ("Integrity", lambda: integrity.check(state_path())),

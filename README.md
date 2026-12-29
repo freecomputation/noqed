@@ -1,33 +1,47 @@
 # Noqed
 
-**A local Linux defense console for the ThinkPad X200 running Trisquel GNU/Linux.**
+**Local defense in depth for a ThinkPad X200 running Trisquel GNU/Linux.**
 
-Noqed watches files, network bindings and access records together. If a new service starts while a tracked configuration file differs from your baseline, Noqed puts both observations at the top of the console. You can inspect the evidence, check the machine's defenses and decide whether to intervene.
+Noqed coordinates kernel protections, an optional dual-stack input firewall and file, account and network monitoring. Set it up once to run under systemd across reboots. Open the terminal console when you want to inspect a change or check whether protection is working.
 
 ![Noqed terminal preview showing a new binding and a changed configuration file, using simulated observations](docs/console.svg)
 
-[X200 setup and recovery](docs/x200.md) · [Operator guide](docs/operations.md) · [Security boundaries](SECURITY.md)
+[Automatic defense](docs/service.md) · [X200 setup and recovery](docs/x200.md) · [Operator guide](docs/operations.md) · [Security boundaries](SECURITY.md)
 
-## Run from a checkout
+## Try it without changing the system
 
-Use a normal account on the machine you want to monitor. The launcher uses the system Python 3 interpreter. No package installation, account enrollment or external service is required.
+Run as a regular user. Noqed uses Python 3 and its standard library. Scanning requires no online account or external service.
 
 ```sh
 git clone https://github.com/freecomputation/noqed.git
 cd noqed
+./noqed plan
 ./noqed
 ```
 
-For a prioritized list, run `./noqed plan`. Use **Enter** to inspect a finding and **q** to quit. The dashboard and scans are read-only. A redirected launch prints a single report. If your checkout lost its executable bit, run `python3 -I noqed`.
+Use **Enter** to inspect a finding and **q** to quit. The dashboard and scans are read-only. A redirected launch prints one report.
 
-After reviewing the machine and confirming it is in a trusted state, save the first file reference and reopen the console.
+## Turn on automatic protection
+
+Start on a trusted, updated machine with a tested backup. Review the checkout and [setup guide](docs/service.md) before running anything as root. For a roaming laptop that initiates connections, preview the [workstation filter](docs/firewall.md) and [kernel controls](docs/enforcement.md).
 
 ```sh
-./noqed init
-./noqed
+make check
+./noqed setup --firewall
 ```
 
-Use the same account for both commands. Noqed keeps separate user and root references. A first snapshot records what exists, including any pre-existing compromise. Inspect coverage gaps before relying on it.
+**Use the laptop's own keyboard.** Filtering can interrupt inbound SSH, sharing, discovery and some VPN or peer connections. It permits ordinary outbound connections and tracked replies. If needed, install `nftables` from your distribution first. To keep an existing firewall in charge, omit `--firewall` in both setup commands.
+
+```sh
+sudo ./noqed setup --apply --firewall
+./noqed status
+```
+
+Confirm the firewall decision by typing `LOCAL`. Check the status again after reboot. Review degraded or missing controls and test your normal network workflow. Installation creates missing file references for root and the invoking desktop account and a root inventory of privileged executables. A first snapshot can include pre-existing compromise. Existing references are preserved.
+
+The [coordinator](docs/daemon.md) checks the managed controls about once a minute, restores supported settings and recreates a missing managed firewall table. It reports unexpected rules for inspection. The desktop monitor watches your account and can request generic local alerts. Daily privileged executable checks and weekly package audits run on AC power. Continue to install Trisquel security updates and review alerts.
+
+For monitoring alone, run `./noqed init` on a trusted system and use the [login monitor](docs/operations.md#install-an-optional-login-monitor). That mode makes no policy changes.
 
 ## At the keyboard
 
@@ -51,7 +65,7 @@ The console adapts to 80×24 terminals. At 104 columns, evidence opens alongside
 | Network | IPv4 and IPv6 TCP listeners and unconnected UDP bindings in this namespace. A session tracks new bindings. Privileged checks inspect nftables or UFW policy. |
 | Access | Local UID 0 entries, account databases, home and SSH permissions. A privileged scan counts selected sign-in messages from the system journal. |
 | Kernel | Address randomization, shared-directory safeguards, kernel log and pointer exposure, Yama and unprivileged BPF restrictions. |
-| Laptop | CPU mitigation status, AppArmor profiles, root and swap encryption indicators, local APT metadata age and restart requests. |
+| Laptop | [X200, Trisquel, Libreboot and Linux-libre indicators](docs/platform.md), selected boot settings, NX, removable media, CPU mitigation status, AppArmor profiles, root and swap encryption indicators, local APT metadata age and restart requests. |
 
 **High** calls for prompt investigation. **Review** needs local context. **Unknown** means coverage is missing or inconclusive. **OK** applies only to the specific check. **Info** provides context. Noqed never assigns a system-wide safety score.
 
@@ -59,6 +73,10 @@ The console adapts to 80×24 terminals. At 104 columns, evidence opens alongside
 
 | Command | Effect |
 | --- | --- |
+| `./noqed status` | Check installed files, service status and schedules |
+| `./noqed update` | Preview [updating from a reviewed checkout](docs/service.md#update-the-application) |
+| `./noqed rollback` | Preview returning to the previous installed application |
+| `./noqed disable` | Preview stopping automatic protection and releasing managed settings |
 | `./noqed plan` | Prioritize work using the current evidence |
 | `./noqed scan --brief` | Print findings that need attention |
 | `./noqed scan --json --strict` | Produce a machine-readable report and fail on unresolved findings |
@@ -75,11 +93,11 @@ The console adapts to 80×24 terminals. At 104 columns, evidence opens alongside
 
 Use [package verification](docs/packages.md) to audit local dpkg records and installed files. For a separate [privileged executable inventory](docs/privilege.md), run `./noqed privilege init` on a trusted system, then `./noqed privilege check` after upgrades. Both checks stay out of the dashboard's routine scan.
 
-The optional user service runs at low priority and can display generic high-priority alerts. Noqed never requests elevation on its own. Root provides additional visibility into protected files, authentication logs and firewall rules. Use only reviewed code stored where untrusted accounts cannot edit it. [The operator guide](docs/operations.md) explains installation, user-session monitoring, reporting and safe response. [Kernel controls](docs/kernel.md) lists the exact settings and rollback procedure.
+Noqed never requests elevation on its own. Root provides additional visibility into protected files, authentication logs and firewall rules. Use only reviewed code stored where untrusted accounts cannot edit it. [The operator guide](docs/operations.md) explains installation, user-session monitoring, reporting and safe response. [Kernel controls](docs/kernel.md) lists the exact settings and rollback procedure.
 
 ## Compatibility and verification
 
-Noqed targets Linux with Python 3.8 or newer and standard-library curses. The console works without nftables, UFW, systemd or inotify, with reduced coverage. The optional shield requires `/usr/sbin/nft`, a compatible kernel and a local administrator. Use `make check` for the tests and standalone bundle. See [validation](docs/operations.md#validation) for an isolated firewall test and an X200 acceptance checklist.
+Noqed targets Linux with Python 3.8 or newer and standard-library curses. The console works without nftables, UFW, systemd or inotify, with reduced coverage. Automatic defense needs systemd. Both firewall modes require `/usr/sbin/nft`, a compatible kernel and a local administrator. Use `make check` for the tests and standalone bundle. See [validation](docs/operations.md#validation) for an isolated firewall test and an X200 acceptance checklist.
 
 This is an early release. It cannot guarantee detection or restore trust in a compromised kernel. Keep reliable backups, current system packages and a permanent firewall policy. See [security boundaries](SECURITY.md).
 

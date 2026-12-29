@@ -97,6 +97,12 @@ class FirewallTests(unittest.TestCase):
         for token in ("flush", "delete", "timeout", "replace", "output", "forward"):
             self.assertNotIn(token, rules)
 
+    def test_first_installation_does_not_take_over_matching_table(self):
+        self.run.side_effect = [PRESENT, full(sample())]
+        with self.assertRaisesRegex(ValueError, "already exists"):
+            firewall.preflight(fresh=True)
+        self.assertEqual(self.run.call_count, 2)
+
     def test_existing_matching_table_is_left_untouched(self):
         for symbolic in (False, True):
             self.run.reset_mock()

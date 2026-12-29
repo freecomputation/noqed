@@ -133,10 +133,12 @@ def inspect_table() -> Optional[int]:
         raise ValueError("Unrecognized or changed workstation firewall. " + _REVIEW) from None
 
 
-def preflight():
+def preflight(*, fresh=False):
     """Check privileges, existing policy or the proposed transaction without writing."""
     if inspect_table() is None:
         run([NFT, "-c", "-f", "-"], data=RULES.encode())
+    elif fresh:
+        raise ValueError("The workstation table already exists. Review ownership before setup.")
 
 
 def _failed(operation):

@@ -1,5 +1,7 @@
 # Noqed operator guide
 
+For protection at boot, use [automatic defense](service.md). The instructions here also cover read-only use and the separate login-only alternative.
+
 ## Start with the current account
 
 Run `./noqed plan` for priorities or `./noqed scan --brief` for individual findings. Open `./noqed`, press **f** to focus on uncertain or actionable findings, then press **Enter** for the evidence. The dashboard and `watch` take a sample every 60 seconds by default. The interval accepts 10 through 3600 seconds. Directory events can trigger earlier checks, with a three-second minimum pause between automatic scans. On battery, try `./noqed dashboard --interval 120`.
@@ -19,7 +21,7 @@ An unreadable baseline or a file that changed while being examined produces a co
 
 ### Install an optional login monitor
 
-From the checkout, as your normal user, run the following commands. Installation replaces an existing copy at the same two paths.
+If you already enabled the system installation with a desktop account, skip this section. For login-only monitoring, as your normal user, run the following commands. Installation replaces an existing copy at the same two paths.
 
 ```sh
 make install-user
@@ -49,7 +51,7 @@ Only run privileged operations from a trusted, reviewed copy of Noqed. The dashb
 
 ### Kernel profile
 
-Preview with `./noqed harden`. The [five kernel settings](kernel.md) have an explicit `--apply` step and a separate preview and undo flow. The optional `./noqed persist` preview shows the stricter profile for subsequent boots. Installing or removing it does not reload live settings. Noqed leaves the advisory log, pointer, ptrace and BPF settings alone.
+Preview with `./noqed harden`. The [five kernel settings](kernel.md) have an explicit `--apply` step and a separate preview and undo flow. The optional `./noqed persist` preview shows the stricter profile for subsequent boots. Installing or removing it does not reload live settings. These standalone commands leave the log, pointer, ptrace and BPF settings alone. [Automatic protection](enforcement.md) also covers log and pointer exposure.
 
 ### Temporary inbound shield
 
@@ -81,7 +83,7 @@ make check
 ./contrib/check-shield.sh
 ```
 
-The first command runs the standard-library suite, builds `build/noqed` and smoke-tests both launchers. The ordinary tests use isolated files for kernel changes and simulate nftables commands. The second command is separate. It requires a non-root account, nftables and permitted unprivileged user and network namespaces. It connects two disposable namespaces with a virtual cable and tests TCP and UDP delivery on IPv4 and IPv6 before activation, during filtering and after release. It also checks loopback, a pre-existing TCP session and kernel expiry with a shortened five-second test lease. It requires iproute2, IPv6 and virtual Ethernet support. It refuses root and exits 77 when nftables is absent.
+The first command runs the standard-library suite, builds `build/noqed` and smoke-tests both launchers. The ordinary tests use isolated files for kernel changes and simulate nftables commands. The second command is separate. It requires a non-root account, nftables and permitted unprivileged user and network namespaces. It connects two disposable namespaces with a virtual cable and tests TCP and UDP delivery for both firewall modes on IPv4 and IPv6 before activation, during filtering and after release. It also checks loopback, a pre-existing TCP session and kernel expiry with a shortened five-second test lease. It requires iproute2, IPv6 and virtual Ethernet support. It refuses root and exits 77 when nftables is absent.
 
 On the target ThinkPad, verify keyboard navigation, suspend/resume, power reporting and idle usage. Compare network and storage findings with the native tools. Confirm file-event handling using a disposable test account. Check the privileged preview before considering any change. Validate the shield in an isolated environment before using it on a working laptop.
 

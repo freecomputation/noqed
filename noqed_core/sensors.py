@@ -118,18 +118,47 @@ def _shield_status(doc):
     return []
 
 
+def _workstation_status(doc):
+    # The workstation chain has an accept policy and explicit terminal drops.
+    # A name match alone says nothing about the expressions or rule order.
+    if not any(t.get("family") == "inet" and t.get("name") == "noqed_input"
+               for t in (obj.get("table", {}) for obj in doc["nftables"])):
+        return None
+    from .firewall import inspect_table
+    advice = "Inspect sudo nft list table inet noqed_input from the local console."
+    try:
+        handle = inspect_table()
+    except ValueError:
+        return Finding("net.filter", "Network", "high", "Noqed input rules unrecognized",
+                       "The live inventory or workstation rules failed validation.", advice)
+    except OSError:
+        handle = None
+    if handle is None:
+        return Finding("net.filter", "Network", "unknown", "Noqed input guard unconfirmed",
+                       "The table disappeared or could not be read during verification.", advice)
+    return Finding("net.filter", "Network", "info", "Noqed workstation input guard verified",
+                   "IPv4 and IPv6 TCP and UDP drop rules match the workstation profile. "
+                   "Exceptions include loopback, tracked flows, TCP continuation and DHCP replies.",
+                   advice)
+
+
 def firewall():
     advice = ("Review input rules and exceptions at the local console with sudo nft list ruleset "
               "or sudo ufw status verbose. Verify both IP families before relying on filtering.")
     extra = []
     if os.geteuid() == 0:
         families = None
+        workstation = None
         try:
             doc = json.loads(run([NFT, "-j", "-n", "list", "ruleset"]))
+            workstation = _workstation_status(doc)
+            if workstation:
+                extra.append(workstation)
             families = _drop_families(doc)
-            extra = _shield_status(doc)
+            extra.extend(_shield_status(doc))
             if "inet" in families or {"ip", "ip6"} <= families:
-                return extra + [Finding("net.filter", "Network", "info", "Default-drop input policy observed",
+                code = "net.default" if workstation else "net.filter"
+                return extra + [Finding(code, "Network", "info", "Default-drop input policy observed",
                                 "nftables families: " + ", ".join(sorted(families))
                                 + ". Exceptions and legacy rules are unverified.", advice)]
         except (OSError, ValueError, KeyError, TypeError, AttributeError, RecursionError):
@@ -139,12 +168,15 @@ def firewall():
             if status.startswith("Status: active\n"):
                 restrictive = any(line.startswith(("Default: deny (incoming)", "Default: reject (incoming)"))
                                   for line in status.splitlines())
-                return extra + [Finding("net.filter", "Network", "info" if restrictive else "review",
+                code = "net.ufw" if workstation else "net.filter"
+                return extra + [Finding(code, "Network", "info" if restrictive else "review",
                                 "UFW reports active", ("Incoming default deny/reject reported."
                                 if restrictive else "Incoming deny default unconfirmed.")
                                 + " IPv6 coverage and exceptions unverified.", advice)]
         except (OSError, ValueError):
             pass
+        if workstation:
+            return extra
         if families is not None:
             return extra + [Finding("net.filter", "Network", "review", "Check inbound firewall coverage",
                             "Default drop for both IP families was not observed. "
