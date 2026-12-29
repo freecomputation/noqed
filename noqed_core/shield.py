@@ -11,6 +11,7 @@ TABLE = "noqed_guard"
 CHAIN = "noqed_input_v1"
 LEASE = "noqed_15min_v1"
 
+# Existing TCP flows can predate conntrack. Let non-SYN acknowledgments reach TCP.
 # The timeout is in the kernel. Losing the CLI or terminal cannot extend it.
 RULES = f"""create table inet {TABLE}
 add set inet {TABLE} {LEASE} {{ type inet_proto; flags timeout; }}
@@ -18,6 +19,7 @@ add element inet {TABLE} {LEASE} {{ tcp timeout 15m, udp timeout 15m }}
 add chain inet {TABLE} {CHAIN} {{ type filter hook input priority 10; policy accept; }}
 add rule inet {TABLE} {CHAIN} iifname "lo" accept comment "noqed-v1-lo"
 add rule inet {TABLE} {CHAIN} ct state established,related accept comment "noqed-v1-established"
+add rule inet {TABLE} {CHAIN} tcp flags & (syn | ack) == ack accept comment "noqed-v1-continuation"
 add rule inet {TABLE} {CHAIN} meta nfproto ipv4 udp sport 67 udp dport 68 accept comment "noqed-v1-dhcp4"
 add rule inet {TABLE} {CHAIN} meta nfproto ipv6 udp sport 547 udp dport 546 accept comment "noqed-v1-dhcp6"
 add rule inet {TABLE} {CHAIN} meta l4proto @{LEASE} counter drop comment "noqed-v1-lease"
@@ -29,8 +31,8 @@ REVIEW = ("Inspect with sudo nft list table inet noqed_guard. "
 
 def preview():
     return [Finding("shield.plan", "Network", "info", "15-minute inbound shield - preview",
-                    "Block unsolicited inbound TCP and UDP over IPv4 and IPv6. "
-                    "Keep loopback, established/related flows and DHCP client replies. "
+                    "Block new inbound TCP sessions and unsolicited UDP over IPv4 and IPv6. "
+                    "Keep loopback, tracked replies, TCP continuation packets and DHCP client replies. "
                     "New SSH sessions, local sharing and discovery may stop.",
                     "From a local console only, use sudo ./noqed shield --apply. " + REVIEW)]
 
@@ -77,10 +79,13 @@ def inspect_table(*, installing=False):
             else:
                 raise ValueError
             seen.append(kind)
-        if tags != ["noqed-v1-" + tag for tag in ("lo", "established", "dhcp4", "dhcp6", "lease")]:
+        expected = ["noqed-v1-" + tag for tag in
+                    ("lo", "established", "continuation", "dhcp4", "dhcp6", "lease")]
+        # Permit release of the first version while requiring the current layout on install.
+        if tags != expected and (installing or tags != expected[:2] + expected[3:]):
             raise ValueError
         if (type(handle) is not int or handle <= 0 or
-                sorted(seen) != ["chain"] + ["rule"] * 5 + ["set", "table"]):
+                sorted(seen) != ["chain"] + ["rule"] * len(tags) + ["set", "table"]):
             raise ValueError
         return handle
     except (KeyError, ValueError, AttributeError, TypeError, RecursionError):

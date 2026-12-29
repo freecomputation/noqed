@@ -29,7 +29,7 @@ def objects(protocols=(6, 17), expires=895):
         {"chain": {**base, "name": chain, "hook": "input", "prio": 10,
                    "policy": "accept", "type": "filter"}},
         *[{"rule": {**base, "chain": chain, "comment": "noqed-v1-" + tag}}
-          for tag in ("lo", "established", "dhcp4", "dhcp6", "lease")],
+          for tag in ("lo", "established", "continuation", "dhcp4", "dhcp6", "lease")],
     ]
 
 
@@ -96,6 +96,7 @@ class ShieldTests(unittest.TestCase):
         self.assertIn("tcp timeout 15m, udp timeout 15m", rules)
         self.assertIn("policy accept;", rules)
         self.assertIn("meta l4proto @noqed_15min_v1 counter drop", rules)
+        self.assertIn("tcp flags & (syn | ack) == ack accept", rules)
         self.assertNotIn("flush", rules)
         self.assertNotIn("delete", rules)
 
@@ -138,3 +139,12 @@ class ShieldTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "No removal attempted"):
                     shield.change(release=True)
                 self.assertEqual(self.run.call_args_list, [INSPECT])
+
+
+    def test_older_filter_can_be_released_but_cannot_pass_new_installation_checks(self):
+        old = objects()
+        del old[6]
+        self.run.return_value = listing(old)
+        self.assertEqual(shield.inspect_table(), 42)
+        with self.assertRaises(ValueError):
+            shield.inspect_table(installing=True)
