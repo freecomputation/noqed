@@ -2,6 +2,7 @@
 import os
 import pwd
 import select
+import socket
 import struct
 import time
 from pathlib import Path
@@ -93,6 +94,30 @@ def _description(path, mask):
     return f"{path} ({', '.join(labels) or 'closed for writing'})"
 
 
+def _usb_listener():
+    # Linux NETLINK_KOBJECT_UEVENT group 1. A socket failure leaves periodic
+    # sysfs observations intact. Nothing is sent to devices or the network.
+    listener = socket.socket(socket.AF_NETLINK, socket.SOCK_DGRAM | socket.SOCK_NONBLOCK, 15)
+    try:
+        listener.bind((0, 1))
+    except OSError:
+        listener.close()
+        raise
+    return listener
+
+
+def _usb_event(packet, source):
+    # Use only fixed fields from kernel-originated messages. Never expose a
+    # serial number, product name or sysfs path. Events trigger another scan.
+    if not source or source[0] != 0:
+        return False
+    fields = packet.split(b"\0")
+    return (b"SUBSYSTEM=usb" in fields
+            and (b"DEVTYPE=usb_device" in fields or b"DEVTYPE=usb_interface" in fields)
+            and any(f in fields for f in (b"ACTION=add", b"ACTION=change", b"ACTION=remove",
+                                          b"ACTION=bind", b"ACTION=unbind")))
+
+
 class Activity:
     """Wake only for selected changes. Never inspect contents or accept changes."""
 
@@ -105,6 +130,9 @@ class Activity:
         self._changes = {}
         self._shortened = False
         self._batch = 0
+        self._usb = None
+        self._usb_events = 0
+        self._usb_enabled = self.root == Path("/")
 
     def __enter__(self):
         self._start()
@@ -114,6 +142,9 @@ class Activity:
         self._close()
 
     def _close(self):
+        if self._usb is not None:
+            self._usb.close()
+            self._usb = None
         if self._fd >= 0:
             os.close(self._fd)
             self._fd = -1
@@ -126,6 +157,11 @@ class Activity:
         except (ImportError, AttributeError, OSError):
             self._issues = {"inotify unavailable"}
             return
+        if self._usb_enabled:
+            try:
+                self._usb = _usb_listener()
+            except (OSError, AttributeError):
+                pass
         self._attach()
 
     def _attach(self):
@@ -177,6 +213,19 @@ class Activity:
     def _pull(self):
         if self._fd < 0 or self._loss:
             return
+        if self._usb is not None:
+            try:
+                for _ in range(64):
+                    packet, _, flags, source = self._usb.recvmsg(8192)
+                    if flags & socket.MSG_TRUNC:
+                        self._loss.add("truncated device event")
+                    elif _usb_event(packet, source):
+                        self._usb_events += 1
+                self._loss.add("device event read budget reached")
+            except BlockingIOError:
+                pass
+            except OSError:
+                self._loss.add("device event stream interrupted")
         try:
             # A busy producer cannot postpone the next scheduled scan indefinitely.
             for _ in range(4):
@@ -193,7 +242,7 @@ class Activity:
 
     def ready(self, timeout):
         """Wait up to timeout seconds, retaining relevant records until drain."""
-        if self._changes or self._loss:
+        if self._changes or self._loss or self._usb_events:
             return True
         if self._fd < 0:
             if timeout > 0:
@@ -203,16 +252,18 @@ class Activity:
         try:
             poller = select.poll()
             poller.register(self._fd, select.POLLIN)
+            if self._usb is not None:
+                poller.register(self._usb, select.POLLIN)
             while True:
                 msec = max(0, int((deadline - time.monotonic()) * 1000))
                 events = poller.poll(msec)
                 if not events:
                     return False
-                if events[0][1] & (select.POLLHUP | select.POLLERR | select.POLLNVAL):
+                if any(e & (select.POLLHUP | select.POLLERR | select.POLLNVAL) for _, e in events):
                     self._loss.add("notification channel unavailable")
                     return True
                 self._pull()
-                if self._changes or self._loss:
+                if self._changes or self._loss or self._usb_events:
                     return True
                 if time.monotonic() >= deadline:
                     return False
@@ -237,6 +288,16 @@ class Activity:
             ("Coverage gaps include " + _describe(sorted(gaps)) if gaps else
              "Direct entries only. New directories join at refresh."),
             "Keep periodic scans enabled. Notifications may be coalesced or missed.")]
+        if self._usb_enabled and self._usb is None:
+            rows.append(Finding("activity.usb_missing", "System", "unknown",
+                                "USB event listener unavailable", "Checking devices on periodic scans.",
+                                "Review local Netlink permissions. Keep the periodic monitor running."))
+        if self._usb_events:
+            rows.append(Finding("activity.usb", "System", "review", "USB activity",
+                                f"{self._usb_events} device or interface notifications. "
+                                "A single device may produce several events.",
+                                "Check ./noqed devices check. A device may already have disconnected."))
+            self._usb_events = 0
         if self._changes:
             self._batch += 1
             details = _describe(_description(p, m) for p, m in self._changes.items())

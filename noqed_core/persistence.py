@@ -33,6 +33,7 @@ _USER_FILES = """
 .bash_logout .kshrc .mkshrc .zshenv .zprofile .zlogin .zlogout
 .config/fish/config.fish .config/xfce4/xinitrc .config/openbox/autostart
 .config/openbox/environment .config/lxsession/LXDE/autostart
+GNUstep/Library/WindowMaker/autostart GNUstep/Library/WindowMaker/exitscript
 """.split()
 
 # Suffixes keep ordinary desktop state out of the inventory. Empty suffix
@@ -83,7 +84,7 @@ _USER_DIRS = {
 
 # The main reference already hashes these. Only inspect current access bits.
 _SYSTEM_MODES = """
-etc/sudoers etc/crontab etc/anacrontab etc/rc.local etc/bash.bashrc etc/profile
+etc/sudoers etc/crontab etc/anacrontab etc/rc.local etc/bash.bashrc etc/profile etc/apt/apt.conf
 """.split()
 _USER_MODES = ".profile .bashrc .bash_login .bash_profile .zshrc .xprofile .xinitrc".split()
 _MODE_DIRS = {
@@ -116,11 +117,15 @@ def watch_targets():
                    "etc/dbus-1", "etc/dpkg", "etc/systemd", "etc/initramfs-tools"):
         allowed = {p.rpartition("/")[2] for p in _SYSTEM_FILES if p.rpartition("/")[0] == folder}
         yield folder, "/" + folder, allowed
-    home = _home()
+    try:
+        home = _home()
+    except (ValueError, OSError, KeyError):
+        return  # Keep subsequent system watches available if the account is missing.
     for path in _USER_DIRS:
         yield home / path, "~/" + path, None
     for path, allowed in ((".config/fish", {"config.fish"}), (".config/xfce4", {"xinitrc"}),
-                          (".config/openbox", {"autostart", "environment"})):
+                          (".config/openbox", {"autostart", "environment"}),
+                          ("GNUstep/Library/WindowMaker", {"autostart", "exitscript"})):
         yield home / path, "~/" + path, allowed
 
 

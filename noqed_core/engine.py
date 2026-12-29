@@ -155,6 +155,9 @@ class Monitor:
             rows.extend(installation())
             if self.check_service:
                 rows.extend(supervision())
+        if os.geteuid() == 0:
+            from . import usb_guard
+            rows.extend(usb_guard.status())
         rows.extend(platform_info.scan())
         for group, code, probe in (
             ("System", "system", host.scan), ("Kernel", "kernel", guard.scan),

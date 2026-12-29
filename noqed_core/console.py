@@ -28,7 +28,7 @@ q                     Quit
 
 HIGH calls for prompt investigation. REVIEW needs context. UNKNOWN means a check could not establish the result. OK only covers the observation described. INFO is context.
 
-The console never applies changes. On a known-good host, use ./noqed init to create the baseline for this user. Run ./noqed harden or ./noqed shield in a shell for a preview. For more visibility, run an audited, administrator-owned copy as root.
+The console never applies changes. On a known-good host, use ./noqed init to create the baseline for this user. Use ./noqed apps, ./noqed devices check and ./noqed persistence check to inspect individual layers. Preview ./noqed usb-guard or ./noqed shield from a local shell. For more visibility, run an audited, administrator-owned copy as root.
 """.strip()
 
 

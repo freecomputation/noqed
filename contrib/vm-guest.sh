@@ -11,7 +11,7 @@ finish() {
     if (( rc )); then
         echo "NOQED-VM-FAIL $stage"
         systemctl --no-pager status noqed.service noqed-home.service
-        journalctl --no-pager -b -u noqed.service -u noqed-home.service -n 25
+        journalctl --no-pager -b -u noqed.service -u noqed-home.service -u 'noqed-usb-*' -n 35
         ls -ld /usr/local /usr/local/lib /etc/systemd/system
     else
         echo "NOQED-VM-PASS $stage"
@@ -70,6 +70,8 @@ if [[ $stage == enroll ]]; then
 else
     check_state
     sha256sum --check original.sha256
+    "$app" enroll --apply >/dev/null
+    sha256sum --check original.sha256
     test "$(field noqed.service NRestarts)" = 0
     test "$(field noqed-home.service NRestarts)" = 0
     last=$(field noqed.service WatchdogTimestampMonotonic)
@@ -103,6 +105,21 @@ print("Offline application profile verified")
     test ! -e /home/desktop/temporary-test
     runuser -u desktop -- "$app" confine --apply -- /usr/bin/python3 -I -c \
         'import os; assert not os.path.exists("temporary-test")'
+    # The VM has no NIC. Check permission to create IP sockets without
+    # attempting any connections, and keep local UNIX sockets isolated.
+    if ! test -e /etc/resolv.conf; then
+        printf 'nameserver 127.0.0.1\n' > /etc/resolv.conf
+    fi
+    runuser -u desktop -- "$app" confine --apply --network -- /usr/bin/python3 -I -c '
+import socket
+socket.socket(socket.AF_INET).close()
+try:
+    socket.socket(socket.AF_UNIX)
+except PermissionError:
+    print("Optional IP access and local socket isolation verified")
+else:
+    raise RuntimeError("local socket was allowed")
+'
     # A USB hold leaves the attached keyboard alone. Trigger the timer's
     # service early to exercise the same release command without waiting 15 min.
     "$app" devices check --strict
@@ -115,7 +132,10 @@ print("Offline application profile verified")
     while read -r interface; do test "$(cat "$(dirname "$interface")/authorized")" = 1; done < /run/keyboards
     token=$(python3 -c 'import json;print(json.load(open("/run/noqed-usb/lease.json"))["token"])')
     systemctl is-active --quiet "noqed-usb-$token.timer"
+    "$app" scan --json > /run/hold.json
+    python3 -c 'import json; assert any(r["code"]=="usb.active" for r in json.load(open("/run/hold.json"))["findings"])'
     systemctl start "noqed-usb-$token.service"
+    journalctl --no-pager -b -u "noqed-usb-$token.service" -n 10
     sha256sum --check /run/usb-before
     test ! -e /run/noqed-usb/lease.json
     echo "USB hold, existing HID authorization and timer release verified"

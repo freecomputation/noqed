@@ -60,3 +60,21 @@ This profile shares the host kernel. It does not provide a complete syscall allo
 - [Bubblewrap security model](https://github.com/containers/bubblewrap/blob/main/README.md)
 - [Linux network namespaces and abstract sockets](https://man7.org/linux/man-pages/man7/network_namespaces.7.html)
 - [libseccomp rule construction](https://man7.org/linux/man-pages/man3/seccomp_rule_add.3.html) and [filter export](https://man7.org/linux/man-pages/man3/seccomp_export_bpf.3.html)
+
+## Desktop application indicators
+
+`./noqed apps` samples process names associated with browsers, mail,
+document viewers, office suites and media programs. It reports aggregate
+AppArmor modes, seccomp filter counts and no-new-privileges indicators.
+Complain mode or an unconfined process reporting seccomp mode zero warrants
+review. The same observations appear in the System group.
+
+Names are hints. A process can change its name, task visibility varies by
+account and a program can isolate different components in different ways.
+A filter flag says nothing about the strength of the policy. The scan does
+not read process arguments or display profile strings, filenames or URLs.
+It stops at 1,024 processes or 128 matches. Opening an application normally
+does not put it inside the optional CLI sandbox.
+
+See [process status](https://man7.org/linux/man-pages/man5/proc_pid_status.5.html)
+and [AppArmor modes](https://manpages.ubuntu.com/manpages/noble/man2/aa_getcon.2.html).

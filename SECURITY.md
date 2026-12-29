@@ -10,6 +10,10 @@ The target is a locally administered laptop on potentially hostile networks. The
 
 Protect important data independently with encryption, offline backups, current security patches and strong account protection. Keep highly sensitive work separate from web browsing and untrusted applications. See the [X200 guide](docs/x200.md) for practical checks.
 
+## Desktop boundaries
+
+The [application launcher](docs/confine.md) isolates one explicitly selected noninteractive command. It does not wrap the graphical session. Sharing a kernel leaves exposure to kernel flaws. Network access must be requested explicitly and can expose local services or transmit input data. The [USB inventory](docs/peripherals.md) cannot authenticate devices. Its separate hold affects new admissions only. A [startup inventory](docs/persistence.md) can reveal changes after code has already run. Verify changes independently and preserve evidence before accepting any new reference.
+
 ## What to trust
 
 - A trustworthy starting system and reviewed program files are essential. Protect the checkout, the interpreter, helpers and their parent directories. Never schedule a privileged job that runs from a user-writable checkout.

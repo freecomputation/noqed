@@ -25,6 +25,8 @@ For an existing independently managed firewall, use `sudo ./noqed setup --apply`
 
 The installer records the invoking sudo user's numeric ID. Starting from a direct root login omits the desktop monitor. Keep that user ID assigned to the original account. The firewall choice and user selection stay fixed for this installation. Repeating setup with the same options can reactivate a disabled installation. Setup is distinct from a software update.
 
+Fresh setup also records [startup locations](persistence.md) and [USB functions](peripherals.md) for root and the enrolled account where visible. Inspect trusted devices before setup. A normal login, Wi-Fi connection or USB attachment needs no confirmation. Only the separate temporary USB hold limits new attachments. Never use it while depending on a USB keyboard or USB networking for recovery.
+
 ## What runs
 
 | Component | Purpose |
@@ -73,6 +75,8 @@ After reviewing the revision and test results, activate the local build.
 sudo ./noqed update --apply
 ./noqed status
 ```
+
+When upgrading from 0.4 or earlier, review `./noqed persistence check`, `./noqed devices check` and the corresponding root checks. Verify launch points and connected equipment independently. Then use `sudo ./noqed enroll --apply` from the matching checkout. This creates missing 0.5 inventories for root and the installed desktop account. It never replaces existing references. Release any temporary USB hold before switching versions.
 
 When upgrading from 0.3, the new daily boot check needs a first reference. Confirm the intended boot volume is mounted and its contents match independent trusted records before using `sudo ./noqed boot init`. Updating the application alone never approves the current boot files.
 

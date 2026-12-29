@@ -26,6 +26,19 @@ def prioritize(rows):
         "Compare changed files with planned work and known-good copies. "
         "Run ./noqed verify on AC power. Keep the original baseline during investigation.",
         take("integrity.changed", "integrity.added", "integrity.removed", "integrity.invalid"))
+    add("persistence", "Integrity", "Check login and program launch paths",
+        "Review ./noqed persistence check against planned changes. Preserve the existing "
+        "reference while investigating. Inspect new desktop entries before opening them.",
+        take(*(k for k in queue if k.startswith("persistence.") and k != "persistence.missing")))
+    add("devices", "System", "Review connected USB devices",
+        "Use ./noqed devices check and compare attached hardware with your expected devices. "
+        "A descriptor match alone cannot establish device identity.",
+        take(*(k for k in queue if k.startswith(("peripherals.", "activity.usb"))
+               and k != "peripherals.missing")))
+    add("apps", "System", "Review application isolation",
+        "Check ./noqed apps and each application's own sandbox status. Keep security profiles "
+        "enabled. Use ./noqed confine -- /usr/bin/id to preview isolated command execution.",
+        take(*(k for k in queue if k.startswith("apps."))))
     add("access", "Access", "Check sign-ins and account policy",
         "Inspect local users, SSH configuration, home permissions and recent sign-ins. "
         "Review the Access group before modifying any login policy.",
@@ -52,6 +65,11 @@ def prioritize(rows):
             "After reviewing the system, run ./noqed init. For a separate inventory of "
             "privileged executables, also run ./noqed privilege init. Keep offline copies.",
             take("integrity.missing"))
+    if not urgent:
+        add("extra", "Integrity", "Verify startup files and connected equipment",
+            "On a trusted system installation, preview ./noqed enroll. For one account, "
+            "review ./noqed persistence check and ./noqed devices check before initialization.",
+            take("persistence.missing", "peripherals.missing"))
     add("coverage", "System", "Resolve remaining coverage gaps",
         "Review the affected groups locally. A trusted administrator scan may expose more "
         "evidence. Keep user and root references separate.", list(queue.values()))

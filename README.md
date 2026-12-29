@@ -43,6 +43,16 @@ The [coordinator](docs/daemon.md) checks the managed controls about once a minut
 
 For monitoring alone, run `./noqed init` on a trusted system and use the [login monitor](docs/operations.md#install-an-optional-login-monitor). That mode makes no policy changes.
 
+## Everyday use on the X200
+
+| Layer | Runs automatically after setup | Optional action |
+| --- | --- | --- |
+| [Application confinement](docs/confine.md) | Sample AppArmor and seccomp indicators for selected desktop programs. | Use `./noqed confine` for one noninteractive command, offline by default. |
+| [Peripheral security](docs/peripherals.md) | Review USB device functions, authorization changes and attachment events. | Use `./noqed usb-guard` to preview a temporary hold on new connections. |
+| [Persistence](docs/persistence.md) | Compare selected startup scripts, service launchers, desktop activation files and package hooks with separate references. | Investigate changes with `./noqed persistence check` and `sudo ./noqed persistence check`. |
+
+Normal desktop programs keep their regular access. Noqed never automatically ejects peripherals, rewrites startup files or changes how the browser opens. The optional sandbox needs distribution packages `bubblewrap` and `libseccomp2`. Leave system security settings intact if a launch is refused.
+
 ## At the keyboard
 
 | Key | Action |
@@ -77,6 +87,11 @@ The console adapts to 80×24 terminals. At 104 columns, evidence opens alongside
 | `./noqed update` | Preview [updating from a reviewed checkout](docs/service.md#update-the-application) |
 | `./noqed rollback` | Preview returning to the previous installed application |
 | `./noqed disable` | Preview stopping automatic protection and releasing managed settings |
+| `./noqed apps` | Inspect application confinement indicators |
+| `./noqed confine -- /usr/bin/id` | Preview a disposable offline command session |
+| `./noqed devices check` | Compare currently authorized USB functions |
+| `./noqed usb-guard` | Preview a 15-minute restriction on new USB attachments |
+| `./noqed persistence check` | Compare selected startup and activation paths |
 | `./noqed plan` | Prioritize work using the current evidence |
 | `./noqed scan --brief` | Print findings that need attention |
 | `./noqed scan --json --strict` | Produce a machine-readable report and fail on unresolved findings |
@@ -89,6 +104,10 @@ The console adapts to 80×24 terminals. At 104 columns, evidence opens alongside
 | `./noqed persist` | Preview the optional startup profile |
 | `./noqed shield` | Preview an optional 15-minute inbound TCP/UDP filter |
 | `./noqed --help` | Show commands and usage |
+
+### Updating from 0.4
+
+Use the [reviewed update procedure](docs/service.md#update-the-application). After verifying startup files and connected equipment, run `sudo ./noqed enroll --apply` to create the missing device and persistence references for the installed accounts. Existing references remain intact. Fresh setup includes enrollment.
 
 ### Updating from 0.3
 

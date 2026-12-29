@@ -163,11 +163,38 @@ def pending(root=Path("/")):
         return bool(_load(root, directory)[0])
 
 
+def status(root=Path("/")):
+    """Check an existing hold, without automatically overriding another manager."""
+    if os.geteuid() != guard._ADMIN:
+        return []
+    try:
+        with _locked(root) as directory:
+            data, _ = _load(root, directory)
+            if not data:
+                return []
+            timer = "noqed-usb-" + data["token"] + ".timer"
+            if deploy._unit_info(timer).get("ActiveState") != "active":
+                raise ValueError("Inactive release timer")
+            hubs = set(_hubs(root))
+            if not hubs.issuperset(data["hubs"]):
+                raise ValueError("Controller detached")
+            for name in hubs:
+                with _knob(root, name) as (fd, identity):
+                    entry = data["hubs"].get(name)
+                    if _value(fd) != 0 or (entry and (not entry[4] or entry[:3] != identity)):
+                        raise ValueError("Controller or default changed")
+    except (OSError, ValueError):
+        return _item("unverified", "high", "USB hold or release timer unverified",
+                     "Review controller defaults, recovery state and the systemd timer locally.")
+    return _item("active", "info", "Temporary USB hold confirmed",
+                 "Current root hub defaults restrict new devices. The release timer is active.")
+
+
 def _arm(token):
     # A stale timer cannot release a later hold. The running checkout is never
     # a target for unattended execution. Time here excludes system suspend.
     run(["/usr/bin/systemd-run", "--quiet", "--no-ask-password", "--collect",
-         "--unit=noqed-usb-" + token, "--on-active=15min", "--timer-property=AccuracySec=1s",
+         "--service-type=oneshot", "--unit=noqed-usb-" + token, "--on-active=15min", "--timer-property=AccuracySec=1s",
          "--property=NoNewPrivileges=yes", "--property=ProtectHome=yes", units.APP,
          "usb-expire", token], timeout=15)
 
