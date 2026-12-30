@@ -1,6 +1,6 @@
 # The X200 platform checks
 
-Noqed reads the installed system using Python and local kernel interfaces. The
+security-guardian reads the installed system using Python and local kernel interfaces. The
 three platform findings require no vendor utility, firmware package, UEFI,
 Secure Boot or TPM. They work independently of the kernel controls and firewall.
 
@@ -12,7 +12,7 @@ of the running kernel. The console shows only recognized labels. It omits
 serial numbers, machine IDs, arbitrary build suffixes and hostnames.
 
 On a Libreboot machine, the firmware may report only a coreboot label or no
-known label. Noqed reports Libreboot only when it sees that name in the DMI
+known label. security-guardian reports Libreboot only when it sees that name in the DMI
 BIOS vendor or version. A coreboot label by itself leaves the firmware
 distribution unresolved.
 

@@ -7,7 +7,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from noqed_core import integrity, privilege
+from security_guardian import integrity, privilege
 
 
 class TestPrivilege(unittest.TestCase):

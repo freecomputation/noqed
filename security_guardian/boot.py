@@ -154,12 +154,12 @@ def create(state: Path, *, replace=False, root=Path("/")) -> List[Finding]:
             try:
                 files._publish(directory, data, replace)
             except FileExistsError:
-                raise ValueError("Boot reference exists. Review noqed boot check before "
-                                 "noqed boot init --replace.") from None
+                raise ValueError("Boot reference exists. Review security-guardian boot check before "
+                                 "security-guardian boot init --replace.") from None
     count = sum(stat.S_ISREG(item[0]) for item in entries.values())
     rows.append(Finding("boot.saved", "Integrity", "info", "Boot reference saved",
                         f"Hashed {count} regular startup file{'s' if count != 1 else ''}.",
-                        "Keep an independent trusted copy. Run noqed boot check after updates."))
+                        "Keep an independent trusted copy. Run security-guardian boot check after updates."))
     if gaps:
         rows.append(_coverage(gaps))
     return rows
@@ -188,7 +188,7 @@ def check(state: Path, *, root=Path("/")) -> List[Finding]:
     except FileNotFoundError:
         return [Finding("boot.missing", "Integrity", "unknown", "No boot reference",
                         "This account has no saved startup file inventory.",
-                        "On a trusted system with the right volume mounted, run noqed boot init.")]
+                        "On a trusted system with the right volume mounted, run security-guardian boot init.")]
     except (OSError, ValueError) as error:
         return [Finding("boot.invalid", "Integrity", "unknown", "Cannot trust boot reference",
                         str(error), "Verify the saved reference and its owner independently.")]

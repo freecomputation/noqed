@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from noqed_core import guard, persist
+from security_guardian import guard, persist
 
 
 class PersistTests(unittest.TestCase):
@@ -19,7 +19,7 @@ class PersistTests(unittest.TestCase):
         self.addCleanup(admin.stop)
         self.directory = self.root / "etc/sysctl.d"
         self.directory.mkdir(parents=True)
-        self.profile = self.directory / "90-noqed.conf"
+        self.profile = self.directory / "90-security-guardian.conf"
         self.knobs = {}
         for key, rule in guard._RULES.items():
             path = self.root / "proc/sys" / key.replace(".", "/")

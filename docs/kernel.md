@@ -1,14 +1,14 @@
 # Kernel protection
 
-Noqed checks five settings on the running Linux system. The profile suits a
+security-guardian checks five settings on the running Linux system. The profile suits a
 single-user laptop that also runs development tools. The two kernel profiles
 leave firewall rules, remote access, debuggers and kernel modules alone.
 
 ## Review and apply for this boot
 
-Run `./noqed harden` to see the current values and minimums. Some kernels limit
+Run `./security-guardian harden` to see the current values and minimums. Some kernels limit
 who can read these settings. If a check is unavailable, review the source and
-run `sudo ./noqed harden` from a trusted checkout for a privileged preview.
+run `sudo ./security-guardian harden` from a trusted checkout for a privileged preview.
 Only run code as root from a location other users cannot modify.
 
 | Setting | Minimum | What changes |
@@ -24,37 +24,37 @@ sticky directories. Linux applies ownership exceptions, including for objects
 owned by the directory owner. Test workflows that share files in temporary
 directories. Very old programs can rely on fixed heap placement.
 
-Run **`sudo ./noqed harden --apply`** to raise settings below the minimum.
-Noqed first checks the entire profile and opens the required controls. It
+Run **`sudo ./security-guardian harden --apply`** to raise settings below the minimum.
+security-guardian first checks the entire profile and opens the required controls. It
 stops if a value is missing, outside its known range or inaccessible. After
 each write, it reads the value back. If everything already meets the profile,
-Noqed leaves the settings and any existing rollback record untouched.
+security-guardian leaves the settings and any existing rollback record untouched.
 
 ## Undo and recovery for this boot
 
-Run **`sudo ./noqed undo`** to inspect the saved changes. Restoring earlier
-values can reduce protection. If necessary, run **`sudo ./noqed undo --apply`**
-during the same boot and verify the result with `sudo ./noqed harden`.
+Run **`sudo ./security-guardian undo`** to inspect the saved changes. Restoring earlier
+values can reduce protection. If necessary, run **`sudo ./security-guardian undo --apply`**
+during the same boot and verify the result with `sudo ./security-guardian harden`.
 
-* Before each write Noqed atomically updates a private record at
-  `/run/noqed-kernel/undo.json`. It contains the Linux boot ID and previous
+* Before each write security-guardian atomically updates a private record at
+  `/run/security-guardian-kernel/undo.json`. It contains the Linux boot ID and previous
   values for the steps reached so far. Undo rejects another boot's record.
 * A failed write triggers an attempt to restore prior values. After an
   interruption, preview undo again. It skips settings already restored.
   If a previous transaction left a record and the preview reports no changes,
-  `sudo ./noqed undo --apply` finishes verification and clears that record.
-* Noqed serializes its own operations. Linux exposes individual controls, so
+  `sudo ./security-guardian undo --apply` finishes verification and clears that record.
+* security-guardian serializes its own operations. Linux exposes individual controls, so
   other tools can still change them between a read and a write. Avoid running
   another policy manager concurrently. If a recorded value differs from both
-  the old value and Noqed's target, undo stops for review. An independent
-  change to exactly the same value as Noqed's target is indistinguishable.
+  the old value and security-guardian's target, undo stops for review. An independent
+  change to exactly the same value as security-guardian's target is indistinguishable.
 * If recovery stops, inspect the saved record and current policy before
   retrying. A normal reboot reapplies the machine's existing startup policy.
   It may differ from the values saved during the previous session.
 
 ## Opt in to protection at startup
 
-Run `./noqed persist` for a read-only preview of the five assignments.
+Run `./security-guardian persist` for a read-only preview of the five assignments.
 The boot profile requests the highest documented value for each setting.
 **Both `fs.protected_regular` and `fs.protected_fifos` use level 2.** This
 keeps a level 2 policy loaded earlier from being reduced to level 1.
@@ -63,21 +63,21 @@ can affect software that shares temporary files across users.
 
 | Command | Effect |
 | --- | --- |
-| `sudo ./noqed persist --apply` | Install `/etc/sysctl.d/90-noqed.conf` for the system's boot-time loader. |
-| `sudo ./noqed harden` | After reboot, compare live values against the five assignments shown by `./noqed persist`. A live check can meet the runtime minimum of 1 while still falling short of the boot target of 2. |
-| `sudo ./noqed persist --remove` | Remove the unchanged drop-in. Existing startup policies govern subsequent boots. |
+| `sudo ./security-guardian persist --apply` | Install `/etc/sysctl.d/90-security-guardian.conf` for the system's boot-time loader. |
+| `sudo ./security-guardian harden` | After reboot, compare live values against the five assignments shown by `./security-guardian persist`. A live check can meet the runtime minimum of 1 while still falling short of the boot target of 2. |
+| `sudo ./security-guardian persist --remove` | Remove the unchanged drop-in. Existing startup policies govern subsequent boots. |
 
 Installation and removal leave the running kernel unchanged. They do not
 reload other policies, install a privileged service or edit `/etc/sysctl.conf`.
 Runtime `undo` manages only changes made by `harden --apply`.
 
-Noqed checks that the kernel exposes all five controls before installation.
+security-guardian checks that the kernel exposes all five controls before installation.
 It requires a trusted, existing `/etc/sysctl.d` and refuses to shadow a file
 of the same name in the standard runtime and vendor directories. It publishes
 a complete, root-owned file with mode `0444` without replacing a destination.
 Removal requires the matching contents, owner, permissions and a single
 hard link. If an administrator edits the file, review and manage it manually.
-Noqed locks the directory for its own changes. Avoid simultaneous edits by
+security-guardian locks the directory for its own changes. Avoid simultaneous edits by
 other tools.
 
 The console verifies the file separately from live values. A later rule,

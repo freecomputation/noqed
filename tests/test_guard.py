@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from noqed_core import guard
+from security_guardian import guard
 
 
 class GuardTests(unittest.TestCase):
@@ -22,7 +22,7 @@ class GuardTests(unittest.TestCase):
         self.boot.parent.mkdir(parents=True)
         self.boot.write_text("82603f23-a840-475f-8f64-c3f063b52985\n")
         (self.root / "run").mkdir()
-        self.store = self.root / "run/noqed-kernel"
+        self.store = self.root / "run/security-guardian-kernel"
         self.record = self.store / "undo.json"
         self.aslr = self.sys / "kernel/randomize_va_space"
         self.pipes = self.sys / "fs/protected_fifos"

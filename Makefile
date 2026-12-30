@@ -9,11 +9,10 @@ bundle:
 	$(PYTHON) -I contrib/bundle.py
 
 install-user: bundle
-	install -Dm755 build/noqed "$(HOME)/.local/bin/noqed"
-	install -Dm644 contrib/noqed.service "$(HOME)/.config/systemd/user/noqed.service"
+	install -Dm755 build/security-guardian "$(HOME)/.local/bin/security-guardian"
+	install -Dm644 contrib/security-guardian.service "$(HOME)/.config/systemd/user/security-guardian.service"
 
 check: test bundle
-	cmp -s security-guardian noqed
 	./security-guardian --help > /dev/null
-	./noqed scan --json > /dev/null
-	build/noqed scan --json > /dev/null
+	./security-guardian scan --json > /dev/null
+	build/security-guardian scan --json > /dev/null

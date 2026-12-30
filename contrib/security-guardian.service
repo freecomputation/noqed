@@ -1,11 +1,11 @@
 [Unit]
-Description=Noqed local defense monitor
-Documentation=https://github.com/freecomputation/noqed
-ConditionFileIsExecutable=%h/.local/bin/noqed
+Description=security-guardian local defense monitor
+Documentation=https://github.com/freecomputation/security-guardian
+ConditionFileIsExecutable=%h/.local/bin/security-guardian
 
 [Service]
 Type=simple
-ExecStart=%h/.local/bin/noqed watch --interval 90 --brief --summary --notify
+ExecStart=%h/.local/bin/security-guardian watch --interval 90 --brief --summary --notify
 Restart=on-failure
 RestartSec=30
 NoNewPrivileges=yes

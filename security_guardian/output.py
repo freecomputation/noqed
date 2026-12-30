@@ -31,7 +31,7 @@ def display(report, machine_json=False, brief=False):
         return
     counts = report.counts
     width = max(32, min(100, get_terminal_size().columns))
-    print(colorize("Noqed", 96), " / ", report.scope.upper(), " / ", report.timestamp)
+    print(colorize("security-guardian", 96), " / ", report.scope.upper(), " / ", report.timestamp)
     print("   ".join(colorize(f"{counts[k]} {k.upper()}", COLORS[k]) for k in LEVELS))
     for row in report.findings:
         if brief and row.level in ("ok", "info"):

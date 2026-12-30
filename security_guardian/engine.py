@@ -20,14 +20,14 @@ EXPOSURE_WINDOW = 300
 def state_path():
     uid = os.geteuid()
     if uid == 0:
-        return Path("/var/lib/noqed")
+        return Path("/var/lib/security-guardian")
     try:
         home = Path(pwd.getpwuid(uid).pw_dir)
     except KeyError:
         raise ValueError("Cannot locate this user's home directory") from None
     if not home.is_absolute() or home == Path("/"):
         raise ValueError("A home directory is required for a user baseline")
-    return home / ".local/state/noqed"
+    return home / ".local/state/security-guardian"
 
 
 def _line(path):
@@ -149,7 +149,7 @@ class Monitor:
             rows.extend(self.activity.drain())
         # Once enrolled, loss of the manifest must itself remain visible.
         if self.check_service and not self.installed:
-            self.installed = Path("/usr/local/lib/noqed/install.json").is_file()
+            self.installed = Path("/usr/local/lib/security-guardian/install.json").is_file()
         if self.installed:
             from .deploy import installation, supervision
             rows.extend(installation())
@@ -172,7 +172,7 @@ class Monitor:
             except (ValueError, OSError) as error:
                 rows.append(Finding("probe." + code, group, "unknown",
                                     group + " check failed", str(error),
-                                    "Verify local access and rerun noqed scan."))
+                                    "Verify local access and rerun security-guardian scan."))
         rows.extend(persist.status())
         tables = {}
         network, _ = sensors.network(tables=tables)

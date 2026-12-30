@@ -6,24 +6,24 @@ Use this optional profile for a laptop that initiates connections and does not n
 
 ## Enable and inspect
 
-Review the checkout and verify that untrusted users cannot change it. The profile requires the system service, a compatible kernel and `/usr/sbin/nft` with JSON support. The following command sets up Noqed with the profile enabled.
+Review the checkout and verify that untrusted users cannot change it. The profile requires the system service, a compatible kernel and `/usr/sbin/nft` with JSON support. The following command sets up security-guardian with the profile enabled.
 
 ```sh
-sudo ./noqed setup --apply --firewall
+sudo ./security-guardian setup --apply --firewall
 ```
 
 Check the running service and the dedicated kernel table from the console.
 
 ```sh
-systemctl status noqed.service
-sudo nft list table inet noqed_input
+systemctl status security-guardian.service
+sudo nft list table inet security_guardian_input
 ```
 
 A running process alone cannot establish that the rules are active. Investigate any **Firewall unconfirmed** alert. Check the table again after reboot and after other firewall managers reload.
 
 ## What the rules do
 
-Noqed creates one input chain at priority 10 in the `inet noqed_input` table. Rules run in the following order.
+security-guardian creates one input chain at priority 10 in the `inet security_guardian_input` table. Rules run in the following order.
 
 | Traffic | Treatment in this chain |
 | --- | --- |
@@ -38,19 +38,19 @@ The ACK exception checks flags only and the DHCP exceptions check ports only. Ne
 
 ## Monitoring and recovery
 
-The service checks the table at startup and approximately every minute. When the table is absent, Noqed tests a fixed transaction with `nft -c`, requests exclusive creation and inspects the result. A reboot or a firewall reload can leave a gap before the next successful check. Avoid managers that routinely clear the entire ruleset.
+The service checks the table at startup and approximately every minute. When the table is absent, security-guardian tests a fixed transaction with `nft -c`, requests exclusive creation and inspects the result. A reboot or a firewall reload can leave a gap before the next successful check. Avoid managers that routinely clear the entire ruleset.
 
-If a same-name table has different rules, comments, order or chain settings, Noqed reports a high-priority finding and leaves it in place. A different nft JSON format can also prevent verification. Inspect the table and service journal locally before changing anything. Noqed uses the expected rule structure as an ownership check. An administrator with permission to change the rules can reproduce that structure or alter it between inspection and removal.
+If a same-name table has different rules, comments, order or chain settings, security-guardian reports a high-priority finding and leaves it in place. A different nft JSON format can also prevent verification. Inspect the table and service journal locally before changing anything. security-guardian uses the expected rule structure as an ownership check. An administrator with permission to change the rules can reproduce that structure or alter it between inspection and removal.
 
 ## Disable
 
-At the local console, use the system service rollback command. **This disables the Noqed service as well as the managed guard.** Stopping the process by itself can leave the kernel filter in place.
+At the local console, use the system service rollback command. **This disables the security-guardian service as well as the managed guard.** Stopping the process by itself can leave the kernel filter in place.
 
 ```sh
-sudo ./noqed disable --apply
+sudo ./security-guardian disable --apply
 sudo nft list tables inet
 ```
 
-Noqed only requests deletion by the verified table handle. Confirm that `noqed_input` is gone and the workstation still has appropriate protection. A separately activated temporary shield uses `noqed_guard` and has its own release command. Never flush the entire ruleset to resolve a conflict.
+security-guardian only requests deletion by the verified table handle. Confirm that `security_guardian_input` is gone and the workstation still has appropriate protection. A separately activated temporary shield uses `security_guardian_guard` and has its own release command. Never flush the entire ruleset to resolve a conflict.
 
 See the [nft manual](https://manpages.ubuntu.com/manpages/jammy/man8/nft.8.html) and the [nftables JSON format](https://manpages.debian.org/trixie/libnftables1/libnftables-json.5.en.html) for the kernel rule interface and reporting format.

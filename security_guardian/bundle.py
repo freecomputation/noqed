@@ -9,9 +9,9 @@ def build():
     root = Path(__file__).resolve().parents[1]
     if root.is_file() and zipfile.is_zipfile(root):
         return root.read_bytes()
-    files = {"__main__.py": b"from noqed_core.cli import main\nraise SystemExit(main())\n",
+    files = {"__main__.py": b"from security_guardian.cli import main\nraise SystemExit(main())\n",
              "LICENSE": (root / "LICENSE").read_bytes()}
-    for path in sorted((root / "noqed_core").glob("*.py")):
+    for path in sorted((root / "security_guardian").glob("*.py")):
         if not path.is_file() or path.is_symlink():
             raise ValueError("Unexpected source path")
         content = path.read_bytes()

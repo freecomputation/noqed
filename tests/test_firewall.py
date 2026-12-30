@@ -4,17 +4,17 @@ import unittest
 from contextlib import ExitStack
 from unittest.mock import call, patch
 
-from noqed_core import firewall
+from security_guardian import firewall
 
 NFT = "/usr/sbin/nft"
 INVENTORY = call([NFT, "-j", "-a", "-n", "list", "tables", "inet"])
-READ = call([NFT, "-j", "-a", "-n", "list", "table", "inet", "noqed_input"])
+READ = call([NFT, "-j", "-a", "-n", "list", "table", "inet", "security_guardian_input"])
 CHECK = call([NFT, "-c", "-f", "-"], data=firewall.RULES.encode())
 APPLY = call([NFT, "-f", "-"], data=firewall.RULES.encode())
 DELETE = call([NFT, "delete", "table", "inet", "handle", "73"])
 META = {"metainfo": {"json_schema_version": 1}}
 OTHER = {"table": {"family": "inet", "name": "unrelated", "handle": 1}}
-TABLE = {"table": {"family": "inet", "name": "noqed_input", "handle": 73}}
+TABLE = {"table": {"family": "inet", "name": "security_guardian_input", "handle": 73}}
 ABSENT = json.dumps({"nftables": [META, OTHER]})
 PRESENT = json.dumps({"nftables": [META, OTHER, TABLE]})
 
@@ -45,13 +45,13 @@ def sample(symbolic=False):
         ("tcp", [meta("l4proto", "tcp" if symbolic else 6), drop]),
         ("udp", [meta("l4proto", "udp" if symbolic else 17), drop]),
     ]
-    base = {"family": "inet", "table": "noqed_input"}
-    name = "noqed_workstation_v1"
+    base = {"family": "inet", "table": "security_guardian_input"}
+    name = "security_guardian_workstation_v1"
     return [META, {"table": TABLE["table"].copy()},
             {"chain": {**base, "name": name, "type": "filter", "hook": "input",
                        "prio": 10, "policy": "accept", "handle": 1}},
             *[{"rule": {**base, "chain": name, "expr": expr, "handle": index,
-                        "comment": "noqed-input-v1-" + label}}
+                        "comment": "security-guardian-input-v1-" + label}}
               for index, (label, expr) in enumerate(entries, 2)]]
 
 
@@ -85,7 +85,7 @@ class FirewallTests(unittest.TestCase):
         self.assertEqual(firewall.reconcile()[0].level, "info")
         self.assertEqual(self.run.call_args_list, [INVENTORY, CHECK, APPLY, INVENTORY, READ])
         rules = firewall.RULES
-        self.assertTrue(rules.startswith("create table inet noqed_input\n"))
+        self.assertTrue(rules.startswith("create table inet security_guardian_input\n"))
         self.assertIn("type filter hook input priority 10; policy accept;", rules)
         self.assertIn("tcp flags & (syn | ack) == ack accept", rules)
         self.assertIn("ct state established,related accept", rules)

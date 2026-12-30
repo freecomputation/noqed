@@ -16,15 +16,15 @@ from .local import run
 from .model import Finding
 
 ROOT = Path("/")
-STORE = ("usr", "local", "lib", "noqed")
+STORE = ("usr", "local", "lib", "security-guardian")
 SYSTEM = ("etc", "systemd", "system")
 META = "install.json"
-CURRENT = "noqed"
-PREVIOUS = "noqed.previous"
+CURRENT = "security-guardian"
+PREVIOUS = "security-guardian.previous"
 MAX_SIZE = 4 * 1024 * 1024
 
 
-def _item(code, title, evidence, advice="Use ./noqed status to check the services.", level="info"):
+def _item(code, title, evidence, advice="Use ./security-guardian status to check the services.", level="info"):
     return Finding("service." + code, "System", level, title, evidence, advice)
 
 
@@ -63,7 +63,7 @@ def _write(fd, name, data, mode=0o644, *, expected=None):
     """Complete and sync the new file before publishing it inside a locked directory."""
     if not data or len(data) > MAX_SIZE:
         raise ValueError(f"Invalid size for {name}")
-    temp = ".noqed-" + uuid.uuid4().hex
+    temp = ".security-guardian-" + uuid.uuid4().hex
     handle = os.open(temp, os.O_CREAT | os.O_EXCL | os.O_WRONLY | os.O_NOFOLLOW,
                      0o600, dir_fd=fd)
     try:
@@ -115,7 +115,7 @@ def _verify(app, system):
     metadata = _read(app, META)
     binary = _read(app, CURRENT, 0o755)
     if metadata is None or binary is None:
-        raise ValueError("No complete installation found. Inspect /usr/local/lib/noqed")
+        raise ValueError("No complete installation found. Inspect /usr/local/lib/security-guardian")
     try:
         info = json.loads(metadata)
         uid, network = info["uid"], info["firewall"]
@@ -204,7 +204,7 @@ def enroll():
         _home(uid, "prepare-extra")
         if uid:
             rows.append(_item("account", "Desktop enrollment checked", f"Account UID {uid}.",
-                              "Check ./noqed scan --brief for account-specific coverage."))
+                              "Check ./security-guardian scan --brief for account-specific coverage."))
         return rows
 
 
@@ -216,8 +216,8 @@ def _home(uid, operation):
             run(["/usr/bin/setpriv", f"--reuid={uid}", f"--regid={account.pw_gid}",
                  "--clear-groups", "--no-new-privs", units.APP, operation], timeout=60)
         except OSError as exc:
-            raise OSError("Desktop enrollment failed. Run ./noqed scan as the desktop user "
-                          "and inspect ownership and permissions on ~/.local/state/noqed "
+            raise OSError("Desktop enrollment failed. Run ./security-guardian scan as the desktop user "
+                          "and inspect ownership and permissions on ~/.local/state/security-guardian "
                           "and its parents. Check /usr/bin/setpriv.") from exc
 
 
@@ -264,7 +264,7 @@ def _fresh(app, system, uid, network, binary):
                  "usr/local/lib/systemd/system")):
             raise ValueError(f"{name} already exists. Refusing to replace another unit")
     if _read(app, PREVIOUS, 0o755) is not None or _read(app, CURRENT, 0o755) is not None:
-        raise ValueError("An unmanaged installation exists. Inspect /usr/local/lib/noqed")
+        raise ValueError("An unmanaged installation exists. Inspect /usr/local/lib/security-guardian")
     created = []
     try:
         for fd, name, data, mode in [(app, CURRENT, binary, 0o755),
@@ -279,10 +279,24 @@ def _fresh(app, system, uid, network, binary):
         raise
 
 
+# Refuse to compete with an earlier installation. Never open its state,
+# adopt its units, or create replacement baselines under the new name.
+PREVIOUS_LAYOUT = (
+    "usr/local/lib/noqed", "etc/systemd/system/noqed.service",
+    "var/lib/noqed", "run/noqed-enforce", "etc/sysctl.d/90-noqed.conf",
+)
+
+
 def setup(network):
     from . import firewall, enforce
     if os.geteuid() != guard._ADMIN:
         raise PermissionError("Setup requires a local administrator")
+    for marker in PREVIOUS_LAYOUT:
+        try:
+            (ROOT / marker).lstat()
+        except FileNotFoundError:
+            continue
+        raise ValueError("Earlier installation found. Keep its original build and references.")
     if network:
         _confirm_local()
     with _locked(create=True) as (app, system):
@@ -292,7 +306,7 @@ def setup(network):
         else:
             uid, selected, _ = _verify(app, system)
             if network != selected:
-                raise ValueError("Setup must use the installed firewall choice. Check ./noqed status")
+                raise ValueError("Setup must use the installed firewall choice. Check ./security-guardian status")
         if network:
             firewall.preflight(fresh=new)
         if new:
@@ -336,7 +350,7 @@ def disable():
         _check_units(uid, network)
         names = units.enabled(uid)
         _ctl("disable", "--now", *names)
-        _ctl("stop", *[f"noqed-{task}.service" for task in units.TASKS])
+        _ctl("stop", *[f"security-guardian-{task}.service" for task in units.TASKS])
         return [_item("disabled", "Boot monitoring stopped",
                       "Application, units and references retained. Independent boot profiles remain.",
                       "Restart with your original setup command.")] + _release(network)
@@ -430,7 +444,7 @@ def status():
         uid, network, binary = _installed_files()
     except FileNotFoundError:
         return [_item("absent", "System service is not installed", "Interactive checks remain available.",
-                      "Preview the options with ./noqed setup.", "unknown")]
+                      "Preview the options with ./security-guardian setup.", "unknown")]
     except (ValueError, OSError) as error:
         return [_item("unverified", "Installation unverified", str(error),
                       "Inspect installed files and permissions locally.", "unknown")]
@@ -454,7 +468,7 @@ def status():
             info.get("ActiveState"), info.get("UnitFileState"), label])),
             "Inspect sudo journalctl -u " + name + " -b.", level))
     for task in units.TASKS:
-        name = f"noqed-{task}.service"
+        name = f"security-guardian-{task}.service"
         rows.extend(_maintenance_result(name, _unit_info(name)))
     return rows
 
@@ -472,14 +486,14 @@ def preview(command, network=False):
     }
     extra = " --firewall" if network else ""
     return [_item("preview", command.capitalize() + " preview", text[command],
-                  "Review docs/service.md and the source first. To proceed, run sudo ./noqed "
+                  "Review docs/service.md and the source first. To proceed, run sudo ./security-guardian "
                   + command + " --apply" + extra + ".")]
 
 
 def supervision():
     """Propagate system guard and timer failures into the desktop and console."""
-    watched = [units.MAIN] + [f"noqed-{t}.{s}" for t in units.TASKS for s in ("timer", "service")]
-    advice = "Run ./noqed status and inspect the system journal for the affected service."
+    watched = [units.MAIN] + [f"security-guardian-{t}.{s}" for t in units.TASKS for s in ("timer", "service")]
+    advice = "Run ./security-guardian status and inspect the system journal for the affected service."
     try:
         raw = _ctl("show", "--property=Id,ActiveState,UnitFileState,StatusText,"
                    "FragmentPath,DropInPaths,NeedDaemonReload,Result,ExecMainCode,ExecMainStatus",

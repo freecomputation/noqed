@@ -1,12 +1,12 @@
 # Inside the system agent
 
-The system unit `noqed.service` runs the installed copy of Noqed as root. Its
+The system unit `security-guardian.service` runs the installed copy of security-guardian as root. Its
 `agent` command is a systemd entry point. Use the installer to configure the
 service. To see the current state and recent changes, run
 
 ```sh
-systemctl status noqed.service --no-pager
-journalctl -b -u noqed.service --no-pager -n 60
+systemctl status security-guardian.service --no-pager
+journalctl -b -u security-guardian.service --no-pager -n 60
 ```
 
 **Check the status line even when the unit is active.** It counts high,
@@ -31,7 +31,7 @@ The policy deadline recurs every 60 seconds. Where Linux exposes
 [the suspend-aware boot clock](https://man7.org/linux/man-pages/man3/clock_gettime.3.html),
 the agent compares it with the monotonic clock. A gap of at least one second
 advances the next policy check to the first loop pass after resume. An idle
-loop waits at most two seconds at a time. Noqed cannot run while suspended
+loop waits at most two seconds at a time. security-guardian cannot run while suspended
 or guarantee that it resumes before the network comes up.
 
 Both running monitors check the installed application, previous copy and
@@ -54,7 +54,7 @@ timeouts and restarts subject to its service start limits. A watchdog checks
 responsiveness. It cannot verify that all findings have been resolved.
 
 The journal receives changes and recovery summaries without evidence or advice.
-Open Noqed locally for details. `no-longer-reported` means only that an earlier
+Open security-guardian locally for details. `no-longer-reported` means only that an earlier
 finding disappeared. A failed collector can leave old observations in place
 until its next successful pass. Review persistent failures, denied access and
 unexpected changes against trusted configuration.

@@ -1,7 +1,7 @@
 [Unit]
-Description=Noqed integration test in a disposable QEMU image
-ConditionKernelCommandLine=noqed.fixture
-After=local-fs.target systemd-user-sessions.service noqed.service noqed-home.service
+Description=security-guardian integration test in a disposable QEMU image
+ConditionKernelCommandLine=security-guardian.fixture
+After=local-fs.target systemd-user-sessions.service security-guardian.service security-guardian-home.service
 Conflicts=serial-getty@ttyS0.service
 
 [Service]

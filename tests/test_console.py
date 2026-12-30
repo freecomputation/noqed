@@ -5,9 +5,9 @@ import unittest
 from dataclasses import replace
 from unittest.mock import Mock, patch
 
-from noqed_core import console
-from noqed_core.engine import Report
-from noqed_core.model import Finding
+from security_guardian import console
+from security_guardian.engine import Report
+from security_guardian.model import Finding
 
 
 ROWS = [
@@ -72,7 +72,8 @@ class ConsoleTests(unittest.TestCase):
 
     def test_first_sample_and_resize_prompt(self):
         first = self.draw()
-        self.assertIn("Noqed", first)
+        self.assertIn("security-guardian", first)
+        self.assertIn("security-guardian", self.draw(11, 36))
         self.assertIn("Reading local evidence", first)
         self.keys(10, "j")
         self.assertEqual(self.board.page, "list")
@@ -225,7 +226,7 @@ class ConsoleTests(unittest.TestCase):
         screen.getch.side_effect = [ord(" "), -1, ord("r"), -1, ord("q")]
         with patch.object(console, "ThreadPoolExecutor") as pool, \
                 patch.object(console, "Monitor") as monitor, \
-                patch("noqed_core.activity.Activity") as activity, \
+                patch("security_guardian.activity.Activity") as activity, \
                 patch.object(console, "palette", return_value={}), \
                 patch.object(curses, "curs_set"), patch.object(curses, "set_escdelay", create=True), \
                 patch.object(console.time, "monotonic", side_effect=[0, 1, 500, 501, 502]):

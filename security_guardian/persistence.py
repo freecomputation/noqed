@@ -327,12 +327,12 @@ def create(state: Path, *, replace=False, root=Path("/")):
             try:
                 files._publish(directory, data, replace)
             except FileExistsError:
-                raise ValueError("Reference exists. Review noqed persistence check before "
-                                 "noqed persistence init --replace.") from None
+                raise ValueError("Reference exists. Review security-guardian persistence check before "
+                                 "security-guardian persistence init --replace.") from None
     rows = _warnings(data["gaps"], unsafe)
     rows.append(Finding("persistence.saved", "Integrity", "info", "Launch point reference saved",
                         f"Recorded {len(data['entries']) - 1} launch paths for UID {data['uid']}.",
-                        "Review coverage and run noqed persistence check as the same user."))
+                        "Review coverage and run security-guardian persistence check as the same user."))
     return rows
 
 
@@ -348,7 +348,7 @@ def check(state: Path, *, root=Path("/")):
         return _warnings(current["gaps"], unsafe) + [Finding(
             "persistence.missing", "Integrity", "unknown", "No launch point reference",
             "This account has no reference for the additional launch paths.",
-            "Review the machine and run noqed persistence init from a trusted installation.")]
+            "Review the machine and run security-guardian persistence init from a trusted installation.")]
     except (OSError, ValueError) as error:
         return _warnings(current["gaps"], unsafe) + [Finding(
             "persistence.invalid", "Integrity", "unknown", "Cannot trust launch point reference",

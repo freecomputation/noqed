@@ -2,19 +2,19 @@
 # Executes exclusively inside the disposable image built by check-vm.sh.
 set -euo pipefail
 [[ $EUID == 0 && $0 == /opt/fixture/guest && $(systemd-detect-virt --vm) == qemu ]] || exit 2
-stage=$(sed -n 's/.*noqed.fixture=\([a-z]*\).*/\1/p' /proc/cmdline)
+stage=$(sed -n 's/.*security-guardian.fixture=\([a-z]*\).*/\1/p' /proc/cmdline)
 [[ $stage == enroll || $stage == restart ]] || exit 2
 finish() {
     rc=$?
     trap - EXIT
     set +e
     if (( rc )); then
-        echo "NOQED-VM-FAIL $stage"
-        systemctl --no-pager status noqed.service noqed-home.service
-        journalctl --no-pager -b -u noqed.service -u noqed-home.service -u 'noqed-usb-*' -n 35
+        echo "SECURITY-GUARDIAN-VM-FAIL $stage"
+        systemctl --no-pager status security-guardian.service security-guardian-home.service
+        journalctl --no-pager -b -u security-guardian.service -u security-guardian-home.service -u 'security-guardian-usb-*' -n 35
         ls -ld /usr/local /usr/local/lib /etc/systemd/system
     else
-        echo "NOQED-VM-PASS $stage"
+        echo "SECURITY-GUARDIAN-VM-PASS $stage"
     fi
     sync
     systemctl --no-block poweroff
@@ -23,12 +23,12 @@ finish() {
 trap finish EXIT
 trap 'echo "Guest check failed at line $LINENO" >&2' ERR
 cd /opt/fixture
-app=/usr/local/lib/noqed/noqed
+app=/usr/local/lib/security-guardian/security-guardian
 field() {
     systemctl show "$1" --value --property="$2"
 }
 check_state() {
-    for unit in noqed.service noqed-home.service noqed-privilege.timer noqed-packages.timer; do
+    for unit in security-guardian.service security-guardian-home.service security-guardian-privilege.timer security-guardian-packages.timer; do
         systemctl is-enabled --quiet "$unit"
         systemctl is-active --quiet "$unit"
     done
@@ -38,43 +38,43 @@ import json
 rows = json.load(open("/run/status.json"))["findings"]
 for r in rows:
     print(r["code"], r["level"], r["evidence"])
-assert {"service.binary", "service.noqed.service", "service.noqed-home.service",
-        "service.noqed-packages.timer", "service.noqed-privilege.timer"} <= {r["code"] for r in rows}
+assert {"service.binary", "service.security-guardian.service", "service.security-guardian-home.service",
+        "service.security-guardian-packages.timer", "service.security-guardian-privilege.timer"} <= {r["code"] for r in rows}
 assert not any(r["level"] == "high" or "controls unconfirmed" in r["evidence"]
                or "Firewall unconfirmed" in r["evidence"] for r in rows)
 PY
-    nft list table inet noqed_input >/dev/null
+    nft list table inet security_guardian_input >/dev/null
     test "$(sysctl -n net.ipv4.conf.all.send_redirects)" = 0
     test "$(sysctl -n kernel.randomize_va_space)" = 2
-    pid=$(field noqed.service MainPID)
+    pid=$(field security-guardian.service MainPID)
     grep -Eq '^NoNewPrivs:[[:space:]]+1' "/proc/$pid/status"
     grep -Eq '^Seccomp:[[:space:]]+2' "/proc/$pid/status"
-    test "$(stat -c %u "/proc/$(field noqed-home.service MainPID)")" = "$(id -u desktop)"
+    test "$(stat -c %u "/proc/$(field security-guardian-home.service MainPID)")" = "$(id -u desktop)"
 }
 if [[ $stage == enroll ]]; then
     useradd -m desktop
     # Emulate sudo's UID handoff and the local TTY confirmation in the guest.
     export SUDO_UID=$(id -u desktop)
-    printf 'LOCAL\n' | script -qec './noqed setup --apply --firewall' /dev/null
+    printf 'LOCAL\n' | script -qec './security-guardian setup --apply --firewall' /dev/null
     check_state
-    test -s /home/desktop/.local/state/noqed/baseline.json
-    test -s /var/lib/noqed/boot/baseline.json
-    for state in /var/lib/noqed /home/desktop/.local/state/noqed; do
+    test -s /home/desktop/.local/state/security-guardian/baseline.json
+    test -s /var/lib/security-guardian/boot/baseline.json
+    for state in /var/lib/security-guardian /home/desktop/.local/state/security-guardian; do
         test -s "$state/persistence/baseline.json"
         test -s "$state/peripherals/baseline.json"
     done
-    sha256sum /var/lib/noqed/{persistence,peripherals}/baseline.json \
-        /home/desktop/.local/state/noqed/{persistence,peripherals}/baseline.json \
-        /var/lib/noqed/boot/baseline.json /var/lib/noqed/baseline.json /home/desktop/.local/state/noqed/baseline.json \
+    sha256sum /var/lib/security-guardian/{persistence,peripherals}/baseline.json \
+        /home/desktop/.local/state/security-guardian/{persistence,peripherals}/baseline.json \
+        /var/lib/security-guardian/boot/baseline.json /var/lib/security-guardian/baseline.json /home/desktop/.local/state/security-guardian/baseline.json \
         "$app" > /opt/fixture/original.sha256
 else
     check_state
     sha256sum --check original.sha256
     "$app" enroll --apply >/dev/null
     sha256sum --check original.sha256
-    test "$(field noqed.service NRestarts)" = 0
-    test "$(field noqed-home.service NRestarts)" = 0
-    last=$(field noqed.service WatchdogTimestampMonotonic)
+    test "$(field security-guardian.service NRestarts)" = 0
+    test "$(field security-guardian-home.service NRestarts)" = 0
+    last=$(field security-guardian.service WatchdogTimestampMonotonic)
     # A confined desktop command gets only a temporary input copy. No host
     # network, private home, display or D-Bus connection should be reachable.
     runuser -u desktop -- touch /home/desktop/private-test
@@ -130,14 +130,14 @@ else:
     printf 'LOCAL\n' | script -qec "$app usb-guard --apply" /dev/null
     for hub in "$bus"/usb*/authorized_default; do test "$(cat "$hub")" = 0; done
     while read -r interface; do test "$(cat "$(dirname "$interface")/authorized")" = 1; done < /run/keyboards
-    token=$(python3 -c 'import json;print(json.load(open("/run/noqed-usb/lease.json"))["token"])')
-    systemctl is-active --quiet "noqed-usb-$token.timer"
+    token=$(python3 -c 'import json;print(json.load(open("/run/security-guardian-usb/lease.json"))["token"])')
+    systemctl is-active --quiet "security-guardian-usb-$token.timer"
     "$app" scan --json > /run/hold.json
     python3 -c 'import json; assert any(r["code"]=="usb.active" for r in json.load(open("/run/hold.json"))["findings"])'
-    systemctl start "noqed-usb-$token.service"
-    journalctl --no-pager -b -u "noqed-usb-$token.service" -n 10
+    systemctl start "security-guardian-usb-$token.service"
+    journalctl --no-pager -b -u "security-guardian-usb-$token.service" -n 10
     sha256sum --check /run/usb-before
-    test ! -e /run/noqed-usb/lease.json
+    test ! -e /run/security-guardian-usb/lease.json
     echo "USB hold, existing HID authorization and timer release verified"
 
     # Verify a harmless new desktop launch point is reported without starting it.
@@ -159,32 +159,32 @@ else:
     for attempt in {1..50}; do
         sleep 2
         if [[ $(sysctl -n net.ipv4.conf.$dev.send_redirects) == 0 ]] &&
-           (( $(field noqed.service WatchdogTimestampMonotonic) > last )); then break; fi
+           (( $(field security-guardian.service WatchdogTimestampMonotonic) > last )); then break; fi
     done
     test "$(sysctl -n net.ipv4.conf.$dev.send_redirects)" = 0
-    (( $(field noqed.service WatchdogTimestampMonotonic) > last ))
+    (( $(field security-guardian.service WatchdogTimestampMonotonic) > last ))
     echo "Watchdog advanced and the interface policy was repaired"
     # Exercise the scheduled comparison under its real service permissions.
     # The fixture boots directly into its kernel, with no GRUB configuration.
-    systemctl start noqed-privilege.service || test "$(field noqed-privilege.service ExecMainStatus)" = 3
-    test "$(field noqed-privilege.service ConditionResult)" = yes
-    journalctl -b -u noqed-privilege.service --no-pager -n 12
+    systemctl start security-guardian-privilege.service || test "$(field security-guardian-privilege.service ExecMainStatus)" = 3
+    test "$(field security-guardian-privilege.service ConditionResult)" = yes
+    journalctl -b -u security-guardian-privilege.service --no-pager -n 12
     # Create an inert new build from this exact bundle. Only the ZIP comment changes.
-    cp noqed candidate
+    cp security-guardian candidate
     python3 -c 'import zipfile; z=zipfile.ZipFile("candidate", "a"); z.comment=b"test"; z.close()'
     ./candidate update --apply
     cmp candidate "$app"
     check_state
-    ./noqed rollback --apply
+    ./security-guardian rollback --apply
     sha256sum --check original.sha256
     check_state
-    ./noqed disable --apply
-    for unit in noqed.service noqed-home.service noqed-privilege.timer noqed-packages.timer; do
+    ./security-guardian disable --apply
+    for unit in security-guardian.service security-guardian-home.service security-guardian-privilege.timer security-guardian-packages.timer; do
         test "$(field "$unit" ActiveState)" = inactive
         test "$(field "$unit" UnitFileState)" = disabled
     done
     nft list tables inet > /run/tables
-    if grep -Fwq noqed_input /run/tables; then exit 1; fi
+    if grep -Fwq security_guardian_input /run/tables; then exit 1; fi
     test "$(sysctl -n net.ipv4.conf.$dev.send_redirects)" = 1
     echo "Update, rollback, reference preservation and release verified"
 fi

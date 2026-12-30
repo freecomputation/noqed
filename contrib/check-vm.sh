@@ -17,11 +17,11 @@ sudo mmdebstrap --mode=unshare --variant=minbase --include="$pkgs" \
     "deb $mirror noble main" "deb $mirror noble-updates main" "deb $mirror noble-security main"
 
 # Build a raw ext4 disk without loop devices or mounting anything.
-sudo install -Dm755 build/noqed "$root/opt/fixture/noqed"
+sudo install -Dm755 build/security-guardian "$root/opt/fixture/security-guardian"
 sudo install -Dm755 contrib/vm-guest.sh "$root/opt/fixture/guest"
-sudo install -Dm644 contrib/vm-guest.service "$root/etc/systemd/system/noqed-test.service"
+sudo install -Dm644 contrib/vm-guest.service "$root/etc/systemd/system/security-guardian-test.service"
 sudo mkdir -p "$root/etc/systemd/system/multi-user.target.wants"
-sudo ln -s ../noqed-test.service "$root/etc/systemd/system/multi-user.target.wants/noqed-test.service"
+sudo ln -s ../security-guardian-test.service "$root/etc/systemd/system/multi-user.target.wants/security-guardian-test.service"
 for kind in vmlinuz initrd.img; do
     path=$(sudo find "$root/boot" -maxdepth 1 -type f -name "$kind-*" | sort -V | tail -1)
     test -n "$path"
@@ -37,7 +37,7 @@ for stage in enroll restart; do
         -display none -monitor none -serial stdio -nic none -no-reboot \
         -drive file="$work/disk",format=raw,if=virtio \
         -kernel "$work/vmlinuz" -initrd "$work/initrd.img" \
-        -append "root=/dev/vda rw quiet console=ttyS0 panic=1 noqed.fixture=$stage" \
+        -append "root=/dev/vda rw quiet console=ttyS0 panic=1 security-guardian.fixture=$stage" \
         | tr -d '\r' | tee "$work/$stage.log"
-    grep -Fq "NOQED-VM-PASS $stage" "$work/$stage.log"
+    grep -Fq "SECURITY-GUARDIAN-VM-PASS $stage" "$work/$stage.log"
 done

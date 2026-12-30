@@ -1,6 +1,6 @@
 # Startup and persistence checks
 
-Noqed tracks selected files that can run programs at login, start services,
+security-guardian tracks selected files that can run programs at login, start services,
 change command execution or run during system maintenance. The **Integrity**
 group reports changes alongside the original file checks. A new launch point
 does not establish that a program ran or that a change was malicious.
@@ -8,20 +8,19 @@ does not establish that a program ran or that a change was malicious.
 ## Establish the reference
 
 A fresh installation creates missing startup references for the system and
-the selected desktop account. If you upgraded from 0.4, the existing
-configuration, boot and privilege references stay intact. Follow the
+the selected desktop account. Existing references stay intact. Follow the
 [service guide](service.md) to enroll missing inventories after review.
 
 For a standalone account, inspect the machine independently, then run
 
 ```sh
-./noqed persistence init
-./noqed persistence check
+./security-guardian persistence init
+./security-guardian persistence check
 ```
 
 Use the same account for both commands. A root scan checks root's own startup
 paths. It does not inspect every user's home. For automation,
-`./noqed persistence check --json --strict` returns 1 for high, review or
+`./security-guardian persistence check --json --strict` returns 1 for high, review or
 unknown findings.
 
 ## Investigate a change
@@ -42,7 +41,7 @@ After an intentional change, compare every affected file and link with
 independent trusted sources and recent changes to packages or local policy.
 Avoid running an unexpected script to inspect it. Keep a separate copy of the
 old reference if you need history. Only then run
-`./noqed persistence init --replace` to accept the current inventory.
+`./security-guardian persistence init --replace` to accept the current inventory.
 
 ## Scope
 
@@ -54,12 +53,12 @@ old reference if you need history. Only then run
 | Scheduled and administrative work | Cron and at access files, sudo plugin configuration, selected network hooks, dpkg configuration and kernel, initramfs and GRUB hooks |
 | Access checks | Write bits and ownership on selected launch paths and their containing directories, including existing cron, sudo, APT, shell, desktop autostart and systemd locations |
 
-The [path lists](../noqed_core/persistence.py) define exact coverage. Existing
+The [path lists](../security_guardian/persistence.py) define exact coverage. Existing
 configuration checks continue to fingerprint paths such as `~/.bashrc`,
 `~/.config/autostart`, `/etc/cron.d` and `/etc/sudoers.d`. This inventory adds
 permission checks there without reading those file contents again.
 
-Noqed uses the account database's home directory and conventional subpaths.
+security-guardian uses the account database's home directory and conventional subpaths.
 It omits custom XDG roots, shell history, documents, application databases,
 X session logs and ordinary desktop preferences. It checks selected direct
 entries and one additional level of systemd drop-ins or dependency links.
@@ -79,8 +78,8 @@ prevents saving a truncated reference. A skipped individual file can produce a
 reference with a coverage warning. ACLs, custom interpreter behavior, process
 memory and the destinations of arbitrary command lines fall outside this check.
 
-The account's reference is `~/.local/state/noqed/persistence/baseline.json`
-or `/var/lib/noqed/persistence/baseline.json` for root. The file uses mode
+The account's reference is `~/.local/state/security-guardian/persistence/baseline.json`
+or `/var/lib/security-guardian/persistence/baseline.json` for root. The file uses mode
 0600 in a private 0700 directory. It contains paths, numeric ownership,
 permissions, SHA-256 digests and coverage gaps. The owner can replace this
 reference. Keep trusted records separately.

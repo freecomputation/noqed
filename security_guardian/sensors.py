@@ -107,36 +107,36 @@ def _drop_families(doc):
 def _shield_status(doc):
     for item in doc["nftables"]:
         entry = item.get("set", {})
-        if (entry.get("family") == "inet" and entry.get("table") == "noqed_guard"
-                and entry.get("name") == "noqed_15min_v1"):
+        if (entry.get("family") == "inet" and entry.get("table") == "security_guardian_guard"
+                and entry.get("name") == "security_guardian_15min_v1"):
             count = len(entry.get("elem", []))
             return [Finding("net.shield", "Network", "info", "Temporary shield table present",
                             f"{count} protocol entries reported. Empty means the lease has expired. "
                             "Rule effectiveness is unverified.",
-                            "Inspect sudo nft list table inet noqed_guard. "
-                            "Use sudo ./noqed shield --release to remove it.")]
+                            "Inspect sudo nft list table inet security_guardian_guard. "
+                            "Use sudo ./security-guardian shield --release to remove it.")]
     return []
 
 
 def _workstation_status(doc):
     # The workstation chain has an accept policy and explicit terminal drops.
     # A name match alone says nothing about the expressions or rule order.
-    if not any(t.get("family") == "inet" and t.get("name") == "noqed_input"
+    if not any(t.get("family") == "inet" and t.get("name") == "security_guardian_input"
                for t in (obj.get("table", {}) for obj in doc["nftables"])):
         return None
     from .firewall import inspect_table
-    advice = "Inspect sudo nft list table inet noqed_input from the local console."
+    advice = "Inspect sudo nft list table inet security_guardian_input from the local console."
     try:
         handle = inspect_table()
     except ValueError:
-        return Finding("net.filter", "Network", "high", "Noqed input rules unrecognized",
+        return Finding("net.filter", "Network", "high", "security-guardian input rules unrecognized",
                        "The live inventory or workstation rules failed validation.", advice)
     except OSError:
         handle = None
     if handle is None:
-        return Finding("net.filter", "Network", "unknown", "Noqed input guard unconfirmed",
+        return Finding("net.filter", "Network", "unknown", "security-guardian input guard unconfirmed",
                        "The table disappeared or could not be read during verification.", advice)
-    return Finding("net.filter", "Network", "info", "Noqed workstation input guard verified",
+    return Finding("net.filter", "Network", "info", "security-guardian workstation input guard verified",
                    "IPv4 and IPv6 TCP and UDP drop rules match the workstation profile. "
                    "Exceptions include loopback, tracked flows, TCP continuation and DHCP replies.",
                    advice)

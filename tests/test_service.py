@@ -13,8 +13,8 @@ from io import StringIO
 from pathlib import Path
 from unittest.mock import patch
 
-from noqed_core import bundle, cli, deploy, units
-from noqed_core.model import Finding
+from security_guardian import bundle, cli, deploy, units
+from security_guardian.model import Finding
 
 
 class ServiceTests(unittest.TestCase):
@@ -24,7 +24,7 @@ class ServiceTests(unittest.TestCase):
         self.root = Path(temp.name)
 
     def test_reproducible_bundle_and_read_only_entry_points(self):
-        app = self.root / "noqed"
+        app = self.root / "security-guardian"
         app.write_bytes(bundle.build())
         self.assertEqual(app.read_bytes(), bundle.build())
         app.chmod(0o755)
@@ -39,9 +39,9 @@ class ServiceTests(unittest.TestCase):
         self.assertIn(b"agent --firewall", specs[units.MAIN])
         self.assertIn(b"WatchdogSec=120s", specs[units.MAIN])
         self.assertIn(b"User=1001", specs[units.HOME])
-        self.assertIn(b"After=local-fs.target noqed.service", specs[units.HOME])
-        self.assertNotIn(b"ProtectKernelModules=yes", specs["noqed-packages.service"])
-        self.assertIn(b"SystemCallFilter=~@module", specs["noqed-packages.service"])
+        self.assertIn(b"After=local-fs.target security-guardian.service", specs[units.HOME])
+        self.assertNotIn(b"ProtectKernelModules=yes", specs["security-guardian-packages.service"])
+        self.assertIn(b"SystemCallFilter=~@module", specs["security-guardian-packages.service"])
         self.assertIn(b"ProtectKernelModules=yes", specs[units.MAIN])
         self.assertNotIn(b"CAP_NET_ADMIN", specs[units.HOME])
         for name, body in specs.items():
@@ -58,7 +58,7 @@ class ServiceTests(unittest.TestCase):
 
     @unittest.skipUnless(shutil.which("systemd-analyze"), "systemd tools unavailable")
     def test_validate_systemd_units_without_loading_them(self):
-        executable = self.root / "noqed"
+        executable = self.root / "security-guardian"
         executable.write_bytes(bundle.build())
         executable.chmod(0o755)
         paths = []
@@ -77,7 +77,7 @@ class ServiceTests(unittest.TestCase):
 
     def test_maintenance_reports_only_summary(self):
         item = Finding("dpkg.test", "Updates", "high", "Package mismatch", "private", "sensitive")
-        with patch("noqed_core.packages.verify", return_value=[item]), redirect_stdout(StringIO()) as out:
+        with patch("security_guardian.packages.verify", return_value=[item]), redirect_stdout(StringIO()) as out:
             self.assertEqual(cli.main(["maintenance", "packages"]), 1)
         self.assertIn("Package mismatch", out.getvalue())
         self.assertNotIn("private", out.getvalue())
@@ -103,9 +103,9 @@ class ServiceTests(unittest.TestCase):
         server.settimeout(8)
         code = """
 from unittest.mock import patch
-from noqed_core import daemon
-from noqed_core.engine import Report
-from noqed_core.model import Finding
+from security_guardian import daemon
+from security_guardian.engine import Report
+from security_guardian.model import Finding
 import time
 
 class Idle:

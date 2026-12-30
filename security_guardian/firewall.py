@@ -7,10 +7,10 @@ from .local import run
 from .model import Finding
 from .sensors import NFT
 
-TABLE = "noqed_input"
-CHAIN = "noqed_workstation_v1"
-_REVIEW = ("Inspect sudo nft list table inet noqed_input from the local console. "
-           "Resolve conflicting policies before restarting Noqed.")
+TABLE = "security_guardian_input"
+CHAIN = "security_guardian_workstation_v1"
+_REVIEW = ("Inspect sudo nft list table inet security_guardian_input from the local console. "
+           "Resolve conflicting policies before restarting security-guardian.")
 
 
 def _match(left, right, op="=="):
@@ -55,7 +55,7 @@ _RULES = (
 RULES = (
     f"create table inet {TABLE}\n"
     f"add chain inet {TABLE} {CHAIN} {{ type filter hook input priority 10; policy accept; }}\n"
-    + "".join(f'add rule inet {TABLE} {CHAIN} {rule} comment "noqed-input-v1-{tag}"\n'
+    + "".join(f'add rule inet {TABLE} {CHAIN} {rule} comment "security-guardian-input-v1-{tag}"\n'
               for tag, rule, _ in _RULES)
 )
 
@@ -102,7 +102,7 @@ def _validate(entries):
     for (_, rule), (tag, text, variants) in zip(entries[2:], _RULES):
         expr = rule.pop("expr", None)
         if rule != {**base, "chain": CHAIN, "handle": _handle(rule),
-                    "comment": "noqed-input-v1-" + tag}:
+                    "comment": "security-guardian-input-v1-" + tag}:
             raise ValueError
         verdict = text.split()[-1]
         if not isinstance(expr, list) or not expr or expr[-1] != {verdict: None}:
@@ -160,7 +160,7 @@ def reconcile() -> List[Finding]:
         return _failed("the active policy")
     action = "Installed and verified" if installed else "Verified"
     return [Finding("firewall.input", "Network", "info", "Workstation input guard",
-                    action + " the Noqed IPv4 and IPv6 input rules for TCP and UDP.",
+                    action + " the security-guardian IPv4 and IPv6 input rules for TCP and UDP.",
                     "Review inbound service needs at the local console before disabling protection.")]
 
 
@@ -175,5 +175,5 @@ def release() -> List[Finding]:
     except (OSError, ValueError):
         return _failed("removal")
     return [Finding("firewall.input", "Network", "info", "Workstation guard absent",
-                    "The dedicated inet noqed_input table is absent.",
+                    "The dedicated inet security_guardian_input table is absent.",
                     "Review the permanent firewall before connecting to an untrusted network.")]

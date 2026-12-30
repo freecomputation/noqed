@@ -21,9 +21,9 @@ def seconds(value):
 
 
 def parser():
-    app = Parser(prog="noqed", description="Noqed | Local Linux defense console",
+    app = Parser(prog="security-guardian", description="security-guardian | Local Linux defense console",
                  epilog="With no command, open the console on a terminal or print one scan in a pipe.")
-    app.add_argument("--version", action="version", version="Noqed " + __version__)
+    app.add_argument("--version", action="version", version="security-guardian " + __version__)
     commands = app.add_subparsers(dest="command", metavar="command")
     for name, help_text in (
         ("setup", "preview or activate automatic defense at boot"),
@@ -144,16 +144,16 @@ def execute(args):
         return 3 if result.counts["review"] or result.counts["unknown"] else 0
     if command == "dashboard":
         if not interactive():
-            raise ValueError("A live terminal is required. Try noqed scan")
+            raise ValueError("A live terminal is required. Try security-guardian scan")
         try:
             import curses
             from .console import run
         except ImportError:
-            raise ValueError("Python curses unavailable. Use noqed scan or noqed watch") from None
+            raise ValueError("Python curses unavailable. Use security-guardian scan or security-guardian watch") from None
         try:
             curses.wrapper(run, getattr(args, "interval", 60))
         except curses.error as error:
-            raise ValueError(f"Terminal setup failed ({error}). Try noqed scan") from error
+            raise ValueError(f"Terminal setup failed ({error}). Try security-guardian scan") from error
         return 0
     if command == "watch":
         from .activity import Activity
@@ -256,7 +256,7 @@ def execute(args):
 
 def main(argv=None):
     if sys.platform != "linux" or sys.version_info < (3, 8):
-        print("Noqed requires Linux and Python 3.8 or later.", file=sys.stderr)
+        print("security-guardian requires Linux and Python 3.8 or later.", file=sys.stderr)
         return 2
     try:
         return execute(parser().parse_args(argv))
@@ -265,5 +265,5 @@ def main(argv=None):
     except BrokenPipeError:
         return 0
     except (ValueError, OSError, EOFError) as error:
-        print("noqed: " + output.safe(str(error) or "cancelled"), file=sys.stderr)
+        print("security-guardian: " + output.safe(str(error) or "cancelled"), file=sys.stderr)
         return 2

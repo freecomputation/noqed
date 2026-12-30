@@ -1,8 +1,8 @@
 """Systemd definitions shared by the installer, health checks and integration tests."""
 
-APP = "/usr/local/lib/noqed/noqed"
-MAIN = "noqed.service"
-HOME = "noqed-home.service"
+APP = "/usr/local/lib/security-guardian/security-guardian"
+MAIN = "security-guardian.service"
+HOME = "security-guardian-home.service"
 TASKS = ("privilege", "packages")
 
 _BASE = """NoNewPrivileges=yes
@@ -32,14 +32,14 @@ CapabilityBoundingSet=CAP_DAC_READ_SEARCH
 
 
 def enabled(uid):
-    return [MAIN] + ([HOME] if uid else []) + [f"noqed-{task}.timer" for task in TASKS]
+    return [MAIN] + ([HOME] if uid else []) + [f"security-guardian-{task}.timer" for task in TASKS]
 
 
 def definitions(uid=None, firewall=False):
     if uid is not None and (type(uid) is not int or uid <= 0 or uid >= 4294967295):
         raise ValueError("Unexpected local user ID")
     units = {MAIN: f"""[Unit]
-Description=Noqed active workstation defense
+Description=security-guardian active workstation defense
 After=local-fs.target systemd-sysctl.service nftables.service ufw.service
 Wants=network-pre.target
 Before=network-pre.target
@@ -54,7 +54,7 @@ RestartSec=15s
 WatchdogSec=120s
 TimeoutStartSec=90s
 TimeoutStopSec=25s
-RuntimeDirectory=noqed-enforce
+RuntimeDirectory=security-guardian-enforce
 RuntimeDirectoryMode=0700
 RuntimeDirectoryPreserve=yes
 CapabilityBoundingSet=CAP_DAC_READ_SEARCH CAP_NET_ADMIN CAP_NET_RAW
@@ -65,8 +65,8 @@ WantedBy=multi-user.target
 """}
     if uid:
         units[HOME] = f"""[Unit]
-Description=Noqed desktop account monitor
-After=local-fs.target noqed.service
+Description=security-guardian desktop account monitor
+After=local-fs.target security-guardian.service
 StartLimitIntervalSec=0
 
 [Service]
@@ -82,13 +82,13 @@ CapabilityBoundingSet=
 WantedBy=multi-user.target
 """
     for task, calendar in zip(TASKS, ("daily", "weekly")):
-        name = "noqed-" + task
+        name = "security-guardian-" + task
         # dpkg must be able to read packaged kernel modules. For this job
         # deny module syscalls without masking /usr/lib/modules.
         sandbox = (_BASE.replace("ProtectKernelModules=yes", "SystemCallFilter=~@module")
                    if task == "packages" else _BASE)
         units[name + ".timer"] = f"""[Unit]
-Description=Schedule Noqed {task} review
+Description=Schedule security-guardian {task} review
 
 [Timer]
 OnCalendar={calendar}
@@ -99,7 +99,7 @@ Persistent=yes
 WantedBy=timers.target
 """
         units[name + ".service"] = f"""[Unit]
-Description=Noqed scheduled {task} review
+Description=security-guardian scheduled {task} review
 ConditionACPower=true
 After=local-fs.target
 

@@ -7,7 +7,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from noqed_core import guard, integrity, peripherals
+from security_guardian import guard, integrity, peripherals
 
 
 class PeripheralTests(unittest.TestCase):

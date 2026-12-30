@@ -29,8 +29,8 @@ class Desktop:
         uid = os.geteuid()
         try:
             subprocess.run(
-                ["/usr/bin/notify-send", "--app-name=Noqed", "--urgency=critical",
-                 "Noqed needs your attention", "Review high-priority findings in the local console."],
+                ["/usr/bin/notify-send", "--app-name=security-guardian", "--urgency=critical",
+                 "security-guardian needs your attention", "Review high-priority findings in the local console."],
                 cwd="/", stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL, check=True, timeout=3,
                 env={"PATH": "/usr/bin:/bin", "LC_ALL": "C",
@@ -38,7 +38,7 @@ class Desktop:
                      "DBUS_SESSION_BUS_ADDRESS": f"unix:path=/run/user/{uid}/bus"})
         except (OSError, subprocess.SubprocessError):
             if not self.warned:
-                print("noqed: desktop alerts unavailable. Monitoring continues.", file=sys.stderr)
+                print("security-guardian: desktop alerts unavailable. Monitoring continues.", file=sys.stderr)
             self.warned = True
             return
         self.pending = self.warned = False

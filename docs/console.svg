@@ -1,13 +1,13 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1152 656" width="1152" height="656" role="img" aria-labelledby="preview">
-<title id="preview">Noqed terminal with simulated findings on a Trisquel laptop</title>
+<title id="preview">security-guardian terminal with simulated findings on a Trisquel laptop</title>
 <rect width="1152" height="656" rx="12" fill="#101820"/>
 <path d="M0 31H1152" stroke="#32434c"/>
 <g font-family="DejaVu Sans Mono,Liberation Mono,monospace" font-size="15" xml:space="preserve">
-<text x="27" y="21" font-size="12" fill="#a7b5c3">noqed dashboard</text>
+<text x="27" y="21" font-size="12" fill="#a7b5c3">security-guardian dashboard</text>
 <text x="959" y="21" font-size="12" fill="#a7b5c3">SIMULATED OBSERVATIONS</text>
-<rect x="27" y="40" width="81" height="20" fill="#5fffd7"/>
-<text x="45" y="55" fill="#111b21" font-weight="bold">Noqed</text>
-<text x="144" y="55" fill="#939fa9">ThinkPad X200 / Trisquel GNU/Linux</text>
+<rect x="27" y="40" width="189" height="20" fill="#5fffd7"/>
+<text x="45" y="55" fill="#111b21" font-weight="bold">security-guardian</text>
+<text x="252" y="55" fill="#939fa9">ThinkPad X200 / Trisquel GNU/Linux</text>
 <text x="954" y="55" fill="#5fffd7">BAT 81%  LIVE  46s</text>
 <text x="36" y="95" fill="#ff5f5f" font-weight="bold">1 HIGH</text>
 <text x="117" y="95" fill="#ffd75f" font-weight="bold">3 REVIEW</text>

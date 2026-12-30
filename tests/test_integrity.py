@@ -7,7 +7,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from noqed_core import integrity
+from security_guardian import integrity
 
 
 class BaselineTest(unittest.TestCase):
@@ -15,7 +15,7 @@ class BaselineTest(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name)
-        self.state = self.root / "private" / "noqed"
+        self.state = self.root / "private" / "security-guardian"
         self.file = self.state / "baseline.json"
         self.passwd = self.write("etc/passwd", "never-display-this")
         user = patch.object(integrity.pwd, "getpwuid",
@@ -191,7 +191,7 @@ class BaselineTest(unittest.TestCase):
         with self.assertRaises(OSError):
             self.create()
         self.assertIn("integrity.invalid", self.results())
-        self.assertFalse((self.root / "etc" / "noqed").exists())
+        self.assertFalse((self.root / "etc" / "security-guardian").exists())
 
     def test_reference_symlink_never_read_or_replaced(self):
         self.create()

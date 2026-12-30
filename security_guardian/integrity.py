@@ -67,7 +67,7 @@ def _directory(path, *, private=False, create=False):
                 meta = os.fstat(fd)
                 if final:
                     if meta.st_uid != os.geteuid() or stat.S_IMODE(meta.st_mode) != 0o700:
-                        raise ValueError("Noqed state must be owned by this user with mode 0700")
+                        raise ValueError("security-guardian state must be owned by this user with mode 0700")
                 elif meta.st_uid not in (0, os.geteuid()) or (
                         meta.st_mode & 0o022 and not meta.st_mode & stat.S_ISVTX):
                     raise ValueError(f"Unsafe owner or write access on state parent {part!r}")
@@ -282,7 +282,7 @@ def _coverage(gaps, count):
                    f"Integrity coverage incomplete ({count} recorded, {len(gaps)} gaps)",
                    _describe(f"{key} ({gaps[key]})" for key in sorted(gaps)),
                    "Inspect skipped paths. A root scan uses a separate root baseline. "
-                   "Rebuild with noqed init --replace only after independent review.")
+                   "Rebuild with security-guardian init --replace only after independent review.")
 
 
 def create(state: Path, *, replace=False, root=Path("/")):
@@ -295,10 +295,10 @@ def create(state: Path, *, replace=False, root=Path("/")):
         try:
             _publish(directory, data, replace)
         except FileExistsError:
-            raise ValueError("Baseline exists. Review noqed scan before noqed init --replace.") from None
+            raise ValueError("Baseline exists. Review security-guardian scan before security-guardian init --replace.") from None
     results = [Finding("integrity.saved", "Integrity", "info", "Baseline saved",
                        f"{count} file, directory and link records for UID {data['uid']}.",
-                       "Run noqed scan as the same user to check for changes.")]
+                       "Run security-guardian scan as the same user to check for changes.")]
     if data["gaps"]:
         results.append(_coverage(data["gaps"], count))
     return results
@@ -340,7 +340,7 @@ def check(state: Path, *, root=Path("/")):
     except FileNotFoundError:
         return [Finding("integrity.missing", "Integrity", "unknown", "No baseline for this user",
                         "File integrity has no reference yet.",
-                        "On a known-good host, run noqed init. Then repeat noqed scan.")]
+                        "On a known-good host, run security-guardian init. Then repeat security-guardian scan.")]
     except (OSError, ValueError) as exc:
         return [Finding("integrity.invalid", "Integrity", "unknown", "Cannot trust baseline",
                         str(exc), "Verify ownership, permissions and the baseline independently.")]
@@ -348,7 +348,7 @@ def check(state: Path, *, root=Path("/")):
         current = snapshot(root)
     except (ValueError, OSError) as exc:
         return [Finding("integrity.unavailable", "Integrity", "unknown", "Scan unavailable",
-                        str(exc), "Check access to system paths before repeating noqed scan.")]
+                        str(exc), "Check access to system paths before repeating security-guardian scan.")]
     old, new = previous["entries"], current["entries"]
     gaps = {**previous["gaps"], **current["gaps"]}
     findings = []
@@ -365,7 +365,7 @@ def check(state: Path, *, root=Path("/")):
                 "integrity." + kind, "Integrity", "high" if _sensitive(paths[0]) else "review",
                 f"{len(paths)} tracked path{'s' if len(paths) != 1 else ''} {kind}", _describe(details),
                 "Compare content, permissions and ownership against trusted copies and package "
-                "changes. Use noqed init --replace only after confirming all changes."))
+                "changes. Use security-guardian init --replace only after confirming all changes."))
     if gaps:
         findings.append(_coverage(gaps, len(current["entries"])))
     if not findings:

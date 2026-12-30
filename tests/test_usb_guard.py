@@ -7,7 +7,7 @@ from contextlib import ExitStack
 from pathlib import Path
 from unittest.mock import patch
 
-from noqed_core import guard, usb_guard as usb
+from security_guardian import guard, usb_guard as usb
 
 
 class HoldTests(unittest.TestCase):
@@ -21,7 +21,7 @@ class HoldTests(unittest.TestCase):
         boot.parent.mkdir(parents=True)
         boot.write_text("74142d29-adee-4616-b294-483df2f7846f\n")
         (self.root / "run").mkdir()
-        self.record = self.root / "run/noqed-usb/lease.json"
+        self.record = self.root / "run/security-guardian-usb/lease.json"
         self.index = self.root / "sys/bus/usb/devices"
         self.index.mkdir(parents=True)
         self.defaults = []

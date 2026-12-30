@@ -9,8 +9,8 @@ from contextlib import redirect_stdout
 from pathlib import Path
 from unittest.mock import Mock, patch
 
-from noqed_core import activity, apps, cli, confine, deploy, peripherals, persistence
-from noqed_core.model import Finding
+from security_guardian import activity, apps, cli, confine, deploy, peripherals, persistence
+from security_guardian.model import Finding
 
 
 class DesktopTests(unittest.TestCase):

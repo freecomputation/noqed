@@ -1,4 +1,4 @@
-name: Noqed checks
+name: security-guardian checks
 on: [push, pull_request]
 permissions:
   contents: read

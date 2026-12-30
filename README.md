@@ -1,16 +1,16 @@
 # security-guardian
 
-**Noqed · Local protection for Trisquel and [Trinity GNU/Linux](https://github.com/freecomputation/trinity)**
+**Local protection for Trisquel and [Trinity GNU/Linux](https://github.com/freecomputation/trinity)**
 
-Noqed coordinates kernel protections, an optional dual-stack input firewall and file, account and network monitoring. Set it up once to run under systemd across reboots. Open the terminal console when you want to inspect a change or check whether protection is working.
+security-guardian coordinates kernel protections, an optional dual-stack input firewall and file, account and network monitoring. Set it up once to run under systemd across reboots. Open the terminal console when you want to inspect a change or check whether protection is working.
 
-![Noqed terminal preview showing a new binding and a changed configuration file, using simulated observations](docs/console.svg)
+![security-guardian terminal preview showing a new binding and a changed configuration file, using simulated observations](docs/console.svg)
 
 [Automatic defense](docs/service.md) · [X200 setup and recovery](docs/x200.md) · [Operator guide](docs/operations.md) · [Security boundaries](SECURITY.md)
 
 ## Try it without changing the system
 
-Run as a regular user. Noqed uses Python 3 and its standard library. Scanning requires no online account or external service.
+Run as a regular user. security-guardian uses Python 3 and its standard library. Scanning requires no online account or external service.
 
 ```sh
 git clone https://github.com/freecomputation/security-guardian.git
@@ -19,10 +19,13 @@ cd security-guardian
 ./security-guardian
 ```
 
-The two checkout commands `./security-guardian` and `./noqed` use the
-same implementation. The installed bundle, service units and enrollment
-paths retain their existing Noqed names. A checkout rename requires no
-reinstallation or new baseline.
+The checkout command, standalone build and system service all use
+`security-guardian`. Run `make bundle` to create `build/security-guardian`.
+
+**Already using an earlier installation?** Keep it running with its matching
+build. The new names also apply to units, private state and firewall tables.
+Setup cannot migrate an enrolled machine. Preserve its original records and
+do not initialize replacements or run two monitors for the same account.
 
 Use **Enter** to inspect a finding and **q** to quit. The dashboard and scans are read-only. A redirected launch prints one report.
 
@@ -56,7 +59,7 @@ For monitoring alone, run `./security-guardian init` on a trusted system and use
 | [Peripheral security](docs/peripherals.md) | Review USB device functions, authorization changes and attachment events. | Use `./security-guardian usb-guard` to preview a temporary hold on new connections. |
 | [Persistence](docs/persistence.md) | Compare selected startup scripts, service launchers, desktop activation files and package hooks with separate references. | Investigate changes with `./security-guardian persistence check` and `sudo ./security-guardian persistence check`. |
 
-Normal desktop programs keep their regular access. Noqed never automatically ejects peripherals, rewrites startup files or changes how the browser opens. The optional sandbox needs distribution packages `bubblewrap` and `libseccomp2`. Leave system security settings intact if a launch is refused.
+Normal desktop programs keep their regular access. security-guardian never automatically ejects peripherals, rewrites startup files or changes how the browser opens. The optional sandbox needs distribution packages `bubblewrap` and `libseccomp2`. Leave system security settings intact if a launch is refused.
 
 ## At the keyboard
 
@@ -82,7 +85,7 @@ The console adapts to 80×24 terminals. At 104 columns, evidence opens alongside
 | Kernel | Address randomization, shared-directory safeguards, kernel log and pointer exposure, Yama and unprivileged BPF restrictions. |
 | Laptop | [X200, Trisquel, Libreboot and Linux-libre indicators](docs/platform.md), selected boot settings, NX, removable media, CPU mitigation status, AppArmor profiles, root and swap encryption indicators, local APT metadata age and restart requests. |
 
-**High** calls for prompt investigation. **Review** needs local context. **Unknown** means coverage is missing or inconclusive. **OK** applies only to the specific check. **Info** provides context. Noqed never assigns a system-wide safety score.
+**High** calls for prompt investigation. **Review** needs local context. **Unknown** means coverage is missing or inconclusive. **OK** applies only to the specific check. **Info** provides context. security-guardian never assigns a system-wide safety score.
 
 ## Common commands
 
@@ -110,24 +113,24 @@ The console adapts to 80×24 terminals. At 104 columns, evidence opens alongside
 | `./security-guardian shield` | Preview an optional 15-minute inbound TCP/UDP filter |
 | `./security-guardian --help` | Show commands and usage |
 
-### Updating from 0.4
+### Updating a matching installation
 
-Use the [reviewed update procedure](docs/service.md#update-the-application). After verifying startup files and connected equipment, run `sudo ./security-guardian enroll --apply` to create the missing device and persistence references for the installed accounts. Existing references remain intact. Fresh setup includes enrollment.
-
-### Updating from 0.3
-
-Use the [reviewed local update procedure](docs/service.md#update-the-application). An upgrade leaves your saved references intact. If you already ran setup with 0.3, confirm the intended boot volume is mounted, verify the files independently and run `sudo ./security-guardian boot init` once. The scheduled job reports missing coverage until you do this.
+Use the [reviewed update procedure](docs/service.md#update-the-application) for installations with the same unit names and data layout. Keep the original build for any earlier installation.
 
 ### Deeper checks on AC power
 
 Use [package verification](docs/packages.md) to audit local dpkg records and installed files. For a separate [privileged executable inventory](docs/privilege.md), run `./security-guardian privilege init` on a trusted system, then `./security-guardian privilege check` after upgrades. Both checks stay out of the dashboard's routine scan.
 
-Noqed never requests elevation on its own. Root provides additional visibility into protected files, authentication logs and firewall rules. Use only reviewed code stored where untrusted accounts cannot edit it. [The operator guide](docs/operations.md) explains installation, user-session monitoring, reporting and safe response. [Kernel controls](docs/kernel.md) lists the exact settings and rollback procedure.
+security-guardian never requests elevation on its own. Root provides additional visibility into protected files, authentication logs and firewall rules. Use only reviewed code stored where untrusted accounts cannot edit it. [The operator guide](docs/operations.md) explains installation, user-session monitoring, reporting and safe response. [Kernel controls](docs/kernel.md) lists the exact settings and rollback procedure.
 
 ## Compatibility and verification
 
-Noqed targets Linux with Python 3.8 or newer and standard-library curses. The console works without nftables, UFW, systemd or inotify, with reduced coverage. Automatic defense needs systemd. Both firewall modes require `/usr/sbin/nft`, a compatible kernel and a local administrator. Use `make check` for the tests and standalone bundle. See [validation](docs/operations.md#validation) for an isolated firewall test and an X200 acceptance checklist.
+security-guardian targets Linux with Python 3.8 or newer and standard-library curses. The console works without nftables, UFW, systemd or inotify, with reduced coverage. Automatic defense needs systemd. Both firewall modes require `/usr/sbin/nft`, a compatible kernel and a local administrator. Use `make check` for the tests and standalone bundle. See [validation](docs/operations.md#validation) for an isolated firewall test and an X200 acceptance checklist.
 
-This is an early release. It cannot guarantee detection or restore trust in a compromised kernel. Keep reliable backups, current system packages and a permanent firewall policy. See [security boundaries](SECURITY.md).
+This is a development preview. It cannot guarantee detection or restore trust in a compromised kernel. Keep reliable backups, current system packages and a permanent firewall policy. See [security boundaries](SECURITY.md).
 
 [GNU Affero General Public License v3](LICENSE)
+
+## Trinity projects
+
+[trinity](https://github.com/freecomputation/trinity) · [workstation-installer](https://github.com/freecomputation/workstation-installer) · [system-kernel](https://github.com/freecomputation/system-kernel) · [system-coordinator](https://github.com/freecomputation/system-coordinator) · **security-guardian**

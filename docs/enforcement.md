@@ -32,7 +32,7 @@ coordinator checks its own network namespace. On Linux, setting only
 inherit defaults and are checked again on the next pass. The kernel may
 propagate a changed default to devices that still inherit that value.
 Unusual interface names or more than 32 interfaces can leave device checks
-incomplete. Noqed reports the coverage gap.
+incomplete. security-guardian reports the coverage gap.
 
 ## Operation and failure handling
 
@@ -47,10 +47,10 @@ coordinator has a narrower capability set and reports a repair failure
 if it lacks permission. For repeated failures after reboot, review
 the system's startup settings. Keep the service's limited privileges.
 
-Noqed holds a lock on the root-only directory `/run/noqed-enforce`. The
+security-guardian holds a lock on the root-only directory `/run/security-guardian-enforce`. The
 record in `undo.json` contains the current boot ID, control names, previous
 values, targets and verification state. Device entries include their
-interface index. Noqed records each attempted repair before writing and
+interface index. security-guardian records each attempted repair before writing and
 confirms it only after reading back the target. An unsafe or malformed
 journal blocks the kernel pass. An interrupted, unverified write grants
 no permission to reverse the change.
@@ -58,16 +58,16 @@ no permission to reverse the change.
 ## Disable or update
 
 Service restarts preserve the current boot's record. Preview deactivation
-with `./noqed disable`, then run `sudo ./noqed disable --apply` if you want
+with `./security-guardian disable`, then run `sudo ./security-guardian disable --apply` if you want
 to stop active protection and restore eligible settings. Restoration can
 lower protection.
 
-* Noqed restores a verified change only when the current value still matches
+* security-guardian restores a verified change only when the current value still matches
   its target. If a later pass observes a weaker value and corrects it again,
   the value just before that correction becomes the new restore point.
 * A stronger setting supersedes the earlier change. Removed interfaces and
   replacements with another index do not inherit a restoration record.
-  Noqed does not invent per-device restore points for inherited defaults.
+  security-guardian does not invent per-device restore points for inherited defaults.
 * An independent write of the exact same target is indistinguishable. Linux
   exposes separate reads and writes, so avoid concurrent policy edits. If a
   restoration fails, inspect the live control and retry deactivation in the

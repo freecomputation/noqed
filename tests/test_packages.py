@@ -5,7 +5,7 @@ from contextlib import ExitStack
 from types import SimpleNamespace
 from unittest.mock import call, patch
 
-from noqed_core import packages
+from security_guardian import packages
 
 
 class PackageTests(unittest.TestCase):

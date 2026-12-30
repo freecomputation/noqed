@@ -12,7 +12,7 @@ from .output import safe
 
 GROUPS = ("All", "Network", "Access", "Integrity", "Kernel", "System", "Storage", "Updates")
 HELP = """
-Noqed  /  LOCAL DEFENSE
+security-guardian  /  LOCAL DEFENSE
 
 Up / Down or k / j    Select a finding or scroll the open page
 Enter                 Inspect evidence and suggested next steps
@@ -28,7 +28,7 @@ q                     Quit
 
 HIGH calls for prompt investigation. REVIEW needs context. UNKNOWN means a check could not establish the result. OK only covers the observation described. INFO is context.
 
-The console never applies changes. On a known-good host, use ./noqed init to create the baseline for this user. Use ./noqed apps, ./noqed devices check and ./noqed persistence check to inspect individual layers. Preview ./noqed usb-guard or ./noqed shield from a local shell. For more visibility, run an audited, administrator-owned copy as root.
+The console never applies changes. On a known-good host, use ./security-guardian init to create the baseline for this user. Use ./security-guardian apps, ./security-guardian devices check and ./security-guardian persistence check to inspect individual layers. Preview ./security-guardian usb-guard or ./security-guardian shield from a local shell. For more visibility, run an audited, administrator-owned copy as root.
 """.strip()
 
 
@@ -154,13 +154,15 @@ class Board:
                 pass  # A SIGWINCH may arrive between getmaxyx and addnstr.
 
         if w < 36 or h < 11:
-            put(0, 0, "Noqed  /  q quit", "accent")
+            put(0, 0, "security-guardian  /  q quit", "accent")
             put(2, 0, "Resize to 36 x 11 or larger")
             screen.refresh()
             return
-        put(0, 1, "  Noqed  ", "brand", bold=True)
+        brand = "  security-guardian  "
+        put(0, 1, brand, "brand", bold=True)
         right = "  ".join(s for s in (self.battery if w >= 76 else "", status) if s)
-        put(0, 14, self.system, "dim", w - 17 - len(right))
+        left = len(brand) + 4
+        put(0, left, self.system, "dim", w - left - 3 - len(right))
         put(0, w - len(right) - 2, right, "review" if self.paused else "accent")
         if not self.report:
             put(3, 2, "Reading local evidence ...", "accent")

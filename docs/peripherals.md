@@ -1,6 +1,6 @@
 # USB monitoring and FireWire advisory
 
-`./noqed devices check` compares the authorized USB functions visible to
+`./security-guardian devices check` compares the authorized USB functions visible to
 Linux with a private reference for your account. It runs without root.
 The dashboard and routine scans use the same check. **This inventory never
 changes authorization, disables a device or reads input events.** A device
@@ -11,15 +11,15 @@ can act immediately on attachment or disappear between polls.
 1. Inspect the connected equipment on a trusted machine. Include your
    normal keyboard, dock and other trusted accessories. Wait for Linux to
    finish configuring them.
-2. Run `./noqed devices check`. If the installer already enrolled this
-   account, review the result. Otherwise use `./noqed devices init`.
-3. After a change, run `./noqed devices check` again. Confirm each new
-   function independently before using `./noqed devices init --replace`.
+2. Run `./security-guardian devices check`. If the installer already enrolled this
+   account, review the result. Otherwise use `./security-guardian devices init`.
+3. After a change, run `./security-guardian devices check` again. Confirm each new
+   function independently before using `./security-guardian devices init --replace`.
    Replacement accepts the entire current inventory and drops absent
    devices from the reference.
 
 The system service uses a separate root reference. Check it with
-`sudo ./noqed devices check` from a trusted copy of Noqed. Updating your
+`sudo ./security-guardian devices check` from a trusted copy of security-guardian. Updating your
 own reference leaves the service reference unchanged.
 
 ## Reading the results
@@ -53,8 +53,8 @@ untrusted FireWire accessories and control physical access.
 
 ## Privacy and limits
 
-The reference lives at `~/.local/state/noqed/peripherals/baseline.json`
-or `/var/lib/noqed/peripherals/baseline.json` for root. It stores the
+The reference lives at `~/.local/state/security-guardian/peripherals/baseline.json`
+or `/var/lib/security-guardian/peripherals/baseline.json` for root. It stores the
 account ID, format version, numeric USB vendor and product IDs, device class,
 authorized interface class, subclass and protocol, a network indicator and
 root hub defaults. Reports show counts. The inventory skips serial numbers,
@@ -74,7 +74,7 @@ hardware scan atomic.
 
 ## Temporary USB protection
 
-**Ordinary setup never blocks a device.** While monitoring, Noqed listens
+**Ordinary setup never blocks a device.** While monitoring, security-guardian listens
 for Linux USB device and interface events. A notification can prompt an
 earlier inventory check. Only counts are reported, and one attachment can
 produce several notifications. Lost events or an unavailable listener leave
@@ -88,24 +88,24 @@ external keyboard connected if you rely on it. A reconnect, power event
 or resume can cause it to be treated as a new device.
 
 ```sh
-./noqed usb-guard
-sudo ./noqed usb-guard --apply
+./security-guardian usb-guard
+sudo ./security-guardian usb-guard --apply
 ```
 
 Confirm by typing `LOCAL`. This requires the same reviewed build installed
 by system setup. The guard schedules release after 15 minutes of awake time
 using systemd before changing controller defaults. Restore early with
-`sudo ./noqed usb-guard --release`. Reconnect trusted devices that arrived
+`sudo ./security-guardian usb-guard --release`. Reconnect trusted devices that arrived
 while the hold was active. Rebooting clears the runtime settings. A desktop
 logout or stopping the monitor does not cancel this independent timer.
 
-Noqed changes only `authorized_default` on the USB root hubs present at
+security-guardian changes only `authorized_default` on the USB root hubs present at
 activation. It never writes a connected device's `authorized` attribute.
 It preserves pre-existing restrictions and records verified changes in
-`/run/noqed-usb/lease.json`. The root monitor checks controller identity,
+`/run/security-guardian-usb/lease.json`. The root monitor checks controller identity,
 current defaults and the release timer. A replacement controller, changed
 setting or unverified write can prevent automatic restoration. Inspect
-`sudo ./noqed scan --brief`, retry release and use a reboot if necessary.
+`sudo ./security-guardian scan --brief`, retry release and use a reboot if necessary.
 Release before a software update or rollback.
 
 The guard does not cover newly added controllers, non-USB buses, devices

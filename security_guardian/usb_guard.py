@@ -12,12 +12,12 @@ from . import bundle, deploy, guard, units
 from .local import run
 from .model import Finding
 
-_STORE = "noqed-usb"
+_STORE = "security-guardian-usb"
 _RECORD = "lease.json"
 _HUB = re.compile(r"usb[1-9][0-9]{0,3}")
 _TOKEN = re.compile("[a-f0-9]{32}")
 _INDEX = ("sys", "bus", "usb", "devices")
-_RELEASE = ("Run sudo ./noqed usb-guard --release locally. Reconnect a trusted device "
+_RELEASE = ("Run sudo ./security-guardian usb-guard --release locally. Reconnect a trusted device "
             "after release if needed. A reboot clears runtime-only changes.")
 
 
@@ -172,7 +172,7 @@ def status(root=Path("/")):
             data, _ = _load(root, directory)
             if not data:
                 return []
-            timer = "noqed-usb-" + data["token"] + ".timer"
+            timer = "security-guardian-usb-" + data["token"] + ".timer"
             if deploy._unit_info(timer).get("ActiveState") != "active":
                 raise ValueError("Inactive release timer")
             hubs = set(_hubs(root))
@@ -194,7 +194,7 @@ def _arm(token):
     # A stale timer cannot release a later hold. The running checkout is never
     # a target for unattended execution. Time here excludes system suspend.
     run(["/usr/bin/systemd-run", "--quiet", "--no-ask-password", "--collect",
-         "--service-type=oneshot", "--unit=noqed-usb-" + token, "--on-active=15min", "--timer-property=AccuracySec=1s",
+         "--service-type=oneshot", "--unit=security-guardian-usb-" + token, "--on-active=15min", "--timer-property=AccuracySec=1s",
          "--property=NoNewPrivileges=yes", "--property=ProtectHome=yes", units.APP,
          "usb-expire", token], timeout=15)
 
@@ -251,5 +251,5 @@ def preview():
     return _item("preview", "info", "Temporary USB admission hold",
                  "Keep currently attached devices authorized. Block new USB devices on current "
                  "root hubs until release. Reconnecting or resuming may interrupt USB devices.",
-                 "Requires an installed matching build. At the laptop use sudo ./noqed "
-                 "usb-guard --apply. Release early with sudo ./noqed usb-guard --release.")
+                 "Requires an installed matching build. At the laptop use sudo ./security-guardian "
+                 "usb-guard --apply. Release early with sudo ./security-guardian usb-guard --release.")

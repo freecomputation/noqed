@@ -8,8 +8,8 @@ from contextlib import ExitStack, redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
 
-from noqed_core import activity, boot, cli, deploy, privilege
-from noqed_core.model import Finding
+from security_guardian import activity, boot, cli, deploy, privilege
+from security_guardian.model import Finding
 
 
 def finding(code, level):
@@ -80,7 +80,7 @@ class EnrollmentTests(unittest.TestCase):
         self.create.assert_not_called()
 
     def test_crashes_cannot_be_mistaken_for_noncritical_reviews(self):
-        name = "noqed-privilege.service"
+        name = "security-guardian-privilege.service"
         info = dict(ActiveState="failed", Result="exit-code", ExecMainCode="1", ExecMainStatus="3")
         self.assertEqual(deploy._maintenance_result(name, info)[0].level, "review")
         for change in (dict(Result="signal", ExecMainCode="2"),

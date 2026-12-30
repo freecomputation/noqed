@@ -11,7 +11,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from noqed_core import confine
+from security_guardian import confine
 
 
 class ConfinementTests(unittest.TestCase):

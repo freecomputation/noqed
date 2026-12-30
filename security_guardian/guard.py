@@ -36,7 +36,7 @@ _RULES = {
         "Check pipe ownership on create-mode opens in world-writable sticky directories."),
 }
 _ADMIN = 0
-_STORAGE = "noqed-kernel"
+_STORAGE = "security-guardian-kernel"
 _RECORD = "undo.json"
 _FLAGS = os.O_NOFOLLOW | os.O_NONBLOCK
 
@@ -282,7 +282,7 @@ def apply(root=Path("/")):
                 _restore(root, store, boot, attempted)
             except (OSError, ValueError) as recovery:
                 raise OSError(f"Apply failed ({exc}). Rollback incomplete ({recovery}). "
-                              "Review /run/noqed-kernel/undo.json and retry undo --apply") from exc
+                              "Review /run/security-guardian-kernel/undo.json and retry undo --apply") from exc
             raise
         return _result(changes)
 

@@ -11,8 +11,8 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from noqed_core import cli, engine, output, sensors
-from noqed_core.model import Finding
+from security_guardian import cli, engine, output, sensors
+from security_guardian.model import Finding
 
 BASE = Path(__file__).resolve().parents[1]
 ALERT = Finding("integrity.changed", "Integrity", "high", "Changed", "/private", "private advice")
@@ -39,7 +39,7 @@ class EngineTests(unittest.TestCase):
         for target in ("host.scan", "guard.scan", "persist.status", "platform_info.scan",
                        "apps.scan", "confine.scan", "persistence.check", "peripherals.check",
                        "sensors.auth", "sensors.firewall"):
-            stack.enter_context(patch("noqed_core.engine." + target, return_value=[]))
+            stack.enter_context(patch("security_guardian.engine." + target, return_value=[]))
         stack.enter_context(patch.object(engine, "state_path", return_value=Path("/unused")))
         clock = stack.enter_context(patch.object(engine, "_elapsed"))
         files = stack.enter_context(patch.object(engine.integrity, "check"))
@@ -120,7 +120,7 @@ class EngineTests(unittest.TestCase):
             for target in ("host.scan", "guard.scan", "persist.status", "platform_info.scan",
                        "apps.scan", "confine.scan", "persistence.check", "peripherals.check", "integrity.check", "sensors.auth",
                            "sensors.firewall"):
-                ctx.enter_context(patch("noqed_core.engine." + target, return_value=[]))
+                ctx.enter_context(patch("security_guardian.engine." + target, return_value=[]))
             ctx.enter_context(patch.object(engine, "state_path", return_value=Path("/unused")))
             observations = iter([{"tcp": set()}, {"tcp6": {"existing"}, "tcp": {"port"}},
                                  {"tcp": {"port"}}, {}, {"tcp": set()}])
@@ -138,10 +138,10 @@ class EngineTests(unittest.TestCase):
 
     def test_home_from_account_database_and_root_is_separate(self):
         with patch.dict(os.environ, {"HOME": "/tmp/other"}), patch("os.geteuid", return_value=0):
-            self.assertEqual(engine.state_path(), Path("/var/lib/noqed"))
+            self.assertEqual(engine.state_path(), Path("/var/lib/security-guardian"))
         with patch("os.geteuid", return_value=1000), patch("pwd.getpwuid") as lookup:
             lookup.return_value = SimpleNamespace(pw_dir="/home/reader")
-            self.assertEqual(engine.state_path(), Path("/home/reader/.local/state/noqed"))
+            self.assertEqual(engine.state_path(), Path("/home/reader/.local/state/security-guardian"))
             lookup.side_effect = KeyError()
             with self.assertRaises(ValueError):
                 engine.state_path()
@@ -222,7 +222,7 @@ class DispatchTests(unittest.TestCase):
             self.assertIn("private folder required", self.err.getvalue())
 
     def test_launcher_from_unrelated_directory(self):
-        test = subprocess.run([sys.executable, "-I", str(BASE / "noqed"), "scan", "--json"],
+        test = subprocess.run([sys.executable, "-I", str(BASE / "security-guardian"), "scan", "--json"],
                               cwd="/", check=True, capture_output=True, text=True, timeout=20)
         doc = json.loads(test.stdout)
         self.assertEqual(doc["schema"], 1)

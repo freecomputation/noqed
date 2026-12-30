@@ -5,7 +5,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from noqed_core import activity
+from security_guardian import activity
 
 
 class TestActivity(unittest.TestCase):

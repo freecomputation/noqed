@@ -18,26 +18,26 @@ def prioritize(rows):
         return [queue.pop(k) for k in list(queue) if k in names]
 
     add("urgent", "Access", "Investigate high findings first",
-        "Open ./noqed and inspect each HIGH finding. Preserve the current reference "
+        "Open ./security-guardian and inspect each HIGH finding. Preserve the current reference "
         "and logs. If access looks unauthorized, isolate the laptop from untrusted "
         "networks and investigate from a known-good system before making changes.",
         list(urgent.values()))
     add("drift", "Integrity", "Account for configuration changes",
         "Compare changed files with planned work and known-good copies. "
-        "Run ./noqed verify on AC power. Keep the original baseline during investigation.",
+        "Run ./security-guardian verify on AC power. Keep the original baseline during investigation.",
         take("integrity.changed", "integrity.added", "integrity.removed", "integrity.invalid"))
     add("persistence", "Integrity", "Check login and program launch paths",
-        "Review ./noqed persistence check against planned changes. Preserve the existing "
+        "Review ./security-guardian persistence check against planned changes. Preserve the existing "
         "reference while investigating. Inspect new desktop entries before opening them.",
         take(*(k for k in queue if k.startswith("persistence.") and k != "persistence.missing")))
     add("devices", "System", "Review connected USB devices",
-        "Use ./noqed devices check and compare attached hardware with your expected devices. "
+        "Use ./security-guardian devices check and compare attached hardware with your expected devices. "
         "A descriptor match alone cannot establish device identity.",
         take(*(k for k in queue if k.startswith(("peripherals.", "activity.usb"))
                and k != "peripherals.missing")))
     add("apps", "System", "Review application isolation",
-        "Check ./noqed apps and each application's own sandbox status. Keep security profiles "
-        "enabled. Use ./noqed confine -- /usr/bin/id to preview isolated command execution.",
+        "Check ./security-guardian apps and each application's own sandbox status. Keep security profiles "
+        "enabled. Use ./security-guardian confine -- /usr/bin/id to preview isolated command execution.",
         take(*(k for k in queue if k.startswith("apps."))))
     add("access", "Access", "Check sign-ins and account policy",
         "Inspect local users, SSH configuration, home permissions and recent sign-ins. "
@@ -45,7 +45,7 @@ def prioritize(rows):
         take("auth.window", "auth.partial", "host.uid0", "host.file-modes", "host.user-access"))
     add("exposure", "Network", "Check services and inbound filtering",
         "Review sudo ss -lntup and the active firewall. Verify your permanent inbound "
-        "policy from the local console. ./noqed shield previews temporary protection.",
+        "policy from the local console. ./security-guardian shield previews temporary protection.",
         take("net.binds", "net.filter", "net.partial"))
     add("updates", "Updates", "Check package sources and updates",
         "Verify the clock, configured repositories and recent package activity. "
@@ -56,19 +56,19 @@ def prioritize(rows):
         "a restore from an independent backup before changing storage.",
         take("host.root-crypt", "host.swap"))
     add("kernel", "Kernel", "Check the running kernel and confinement",
-        "Review CPU mitigations, AppArmor and the Kernel group. Preview ./noqed harden "
-        "and ./noqed persist separately. Unsupported controls need manual verification.",
+        "Review CPU mitigations, AppArmor and the Kernel group. Preview ./security-guardian harden "
+        "and ./security-guardian persist separately. Unsupported controls need manual verification.",
         take("host.cpu", "host.apparmor", "host.isolation",
              *(k for k in queue if k.startswith("kernel."))))
     if "integrity.missing" in queue and not urgent:
         add("reference", "Integrity", "Establish a trusted reference",
-            "After reviewing the system, run ./noqed init. For a separate inventory of "
-            "privileged executables, also run ./noqed privilege init. Keep offline copies.",
+            "After reviewing the system, run ./security-guardian init. For a separate inventory of "
+            "privileged executables, also run ./security-guardian privilege init. Keep offline copies.",
             take("integrity.missing"))
     if not urgent:
         add("extra", "Integrity", "Verify startup files and connected equipment",
-            "On a trusted system installation, preview ./noqed enroll. For one account, "
-            "review ./noqed persistence check and ./noqed devices check before initialization.",
+            "On a trusted system installation, preview ./security-guardian enroll. For one account, "
+            "review ./security-guardian persistence check and ./security-guardian devices check before initialization.",
             take("persistence.missing", "peripherals.missing"))
     add("coverage", "System", "Resolve remaining coverage gaps",
         "Review the affected groups locally. A trusted administrator scan may expose more "
@@ -76,6 +76,6 @@ def prioritize(rows):
     if not actions:
         actions.append(Finding("plan.maintenance", "System", "info", "Schedule deeper verification",
                                "No outstanding items in this sample.",
-                               "Confirm backups, run ./noqed verify and compare privileged "
-                               "executables with ./noqed privilege check on AC power."))
+                               "Confirm backups, run ./security-guardian verify and compare privileged "
+                               "executables with ./security-guardian privilege check on AC power."))
     return actions

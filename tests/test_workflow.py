@@ -6,11 +6,11 @@ from dataclasses import replace
 from pathlib import Path
 from unittest.mock import patch
 
-from noqed_core import cli, persist, privilege
-from noqed_core.alerts import Desktop
-from noqed_core.engine import Report
-from noqed_core.model import Finding
-from noqed_core.triage import prioritize
+from security_guardian import cli, persist, privilege
+from security_guardian.alerts import Desktop
+from security_guardian.engine import Report
+from security_guardian.model import Finding
+from security_guardian.triage import prioritize
 
 ROW = Finding("integrity.changed", "Integrity", "high", "Drift", "/private/file", "Check files")
 GAP = Finding("integrity.missing", "Integrity", "unknown", "No reference", "Missing", "Review")
@@ -41,7 +41,7 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual(prioritize([replace(ROW, level="ok")])[0].code, "plan.maintenance")
 
     def test_explicit_deep_check_is_not_part_of_scan(self):
-        with patch("noqed_core.packages.verify", return_value=[GAP]) as verify:
+        with patch("security_guardian.packages.verify", return_value=[GAP]) as verify:
             self.call("scan")
             verify.assert_not_called()
             self.assertEqual(self.call("verify", "--strict")[0], 1)
@@ -82,8 +82,8 @@ class NotificationTests(unittest.TestCase):
             Desktop()
 
     @patch("os.geteuid", return_value=1000)
-    @patch("noqed_core.alerts.subprocess.run")
-    @patch("noqed_core.alerts.time.monotonic")
+    @patch("security_guardian.alerts.subprocess.run")
+    @patch("security_guardian.alerts.time.monotonic")
     def test_local_fixed_message_and_rate_limit(self, clock, run, uid):
         clock.side_effect = [0, 1, 2, 3, 305, 700]
         app = Desktop()
@@ -104,7 +104,7 @@ class NotificationTests(unittest.TestCase):
         self.assertEqual(env["DBUS_SESSION_BUS_ADDRESS"], "unix:path=/run/user/1000/bus")
 
     @patch("os.geteuid", return_value=1000)
-    @patch("noqed_core.alerts.subprocess.run", side_effect=FileNotFoundError)
+    @patch("security_guardian.alerts.subprocess.run", side_effect=FileNotFoundError)
     def test_missing_notifier_does_not_stop_monitoring(self, run, uid):
         with redirect_stderr(io.StringIO()) as errors:
             app = Desktop()

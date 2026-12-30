@@ -100,5 +100,5 @@ def scan(root=Path("/")):
                             "Application sample incomplete" if limited or skipped else "Desktop app sample",
                             f"{matched} selected names found. {skipped} entries unavailable. "
                             + ("Scan incomplete." if limited else "Only known process names are considered."),
-                            "Run ./noqed apps while the application is open. Some processes may be hidden."))
+                            "Run ./security-guardian apps while the application is open. Some processes may be hidden."))
     return rows

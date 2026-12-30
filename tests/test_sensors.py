@@ -9,7 +9,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from noqed_core import local, sensors
+from security_guardian import local, sensors
 
 
 def socket_row(address, port, state="0A", uid=1000):
@@ -162,8 +162,8 @@ class CommandSensorTests(unittest.TestCase):
 
     def test_lease_status_is_separate_from_firewall_coverage(self):
         for protocols in ([6, 17], []):
-            lease = {"set": {"family": "inet", "table": "noqed_guard",
-                             "name": "noqed_15min_v1", "elem": protocols}}
+            lease = {"set": {"family": "inet", "table": "security_guardian_guard",
+                             "name": "security_guardian_15min_v1", "elem": protocols}}
             self.run.side_effect = [json.dumps({"nftables": [lease]}), FileNotFoundError()]
             findings = {item.code: item for item in sensors.firewall()}
             self.assertEqual(findings["net.filter"].level, "review")
@@ -174,7 +174,7 @@ class CommandSensorTests(unittest.TestCase):
         from tests.test_firewall import INVENTORY, PRESENT, READ, full, sample
 
         self.run.side_effect = [full(sample()), FileNotFoundError()]
-        with patch("noqed_core.firewall.run", side_effect=[PRESENT, full(sample())]) as inspect:
+        with patch("security_guardian.firewall.run", side_effect=[PRESENT, full(sample())]) as inspect:
             results = sensors.firewall()
         self.assertEqual(inspect.call_args_list, [INVENTORY, READ])
         self.assertEqual([(f.code, f.level) for f in results], [("net.filter", "info")])
@@ -187,17 +187,17 @@ class CommandSensorTests(unittest.TestCase):
         altered = sample()
         altered[-1]["rule"]["expr"][-1] = {"accept": None}
         self.run.side_effect = [full(altered), "Status: active\nDefault: deny (incoming)\n"]
-        with patch("noqed_core.firewall.run", side_effect=[PRESENT, full(altered)]) as inspect:
+        with patch("security_guardian.firewall.run", side_effect=[PRESENT, full(altered)]) as inspect:
             results = {f.code: f for f in sensors.firewall()}
         self.assertEqual(inspect.call_args_list, [INVENTORY, READ])
         self.assertEqual(results["net.filter"].level, "high")
         self.assertEqual(results["net.ufw"].level, "info")
 
     def test_workstation_recheck_and_other_policies_are_independent(self):
-        lease = {"set": {"family": "inet", "table": "noqed_guard", "name": "noqed_15min_v1"}}
-        table = {"table": {"family": "inet", "name": "noqed_input"}}
+        lease = {"set": {"family": "inet", "table": "security_guardian_guard", "name": "security_guardian_15min_v1"}}
+        table = {"table": {"family": "inet", "name": "security_guardian_input"}}
         self.run.return_value = json.dumps({"nftables": [table, lease] + nft_policy()})
-        with patch("noqed_core.firewall.inspect_table", side_effect=[None, TimeoutError(), 12]):
+        with patch("security_guardian.firewall.inspect_table", side_effect=[None, TimeoutError(), 12]):
             for level in ("unknown", "unknown", "info"):
                 results = {f.code: f.level for f in sensors.firewall()}
                 self.assertEqual(results, {"net.filter": level, "net.shield": "info",
@@ -259,9 +259,9 @@ class LocalRunnerTests(unittest.TestCase):
             launch.assert_not_called()
 
     def test_input_is_literal_and_environment_is_limited(self):
-        code = ("import os, sys; print(os.getcwd(), os.getenv('NOQED_PRIVATE'), "
+        code = ("import os, sys; print(os.getcwd(), os.getenv('SECURITY_GUARDIAN_PRIVATE'), "
                 "os.getenv('LC_ALL'), sys.stdin.read())")
-        with patch.dict(os.environ, {"NOQED_PRIVATE": "private"}):
+        with patch.dict(os.environ, {"SECURITY_GUARDIAN_PRIVATE": "private"}):
             output = self.python(code, data=b"$HOME && literal")
         self.assertEqual(output, "/ None C $HOME && literal\n")
 

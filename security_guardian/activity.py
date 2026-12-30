@@ -296,7 +296,7 @@ class Activity:
             rows.append(Finding("activity.usb", "System", "review", "USB activity",
                                 f"{self._usb_events} device or interface notifications. "
                                 "A single device may produce several events.",
-                                "Check ./noqed devices check. A device may already have disconnected."))
+                                "Check ./security-guardian devices check. A device may already have disconnected."))
             self._usb_events = 0
         if self._changes:
             self._batch += 1
@@ -310,7 +310,7 @@ class Activity:
                 rows.append(Finding(
                     "activity.boot", "Integrity", "review", "Boot directory activity",
                     "A watched startup directory changed. The event does not verify file content.",
-                    "Compare with planned package work and run sudo ./noqed boot check."))
+                    "Compare with planned package work and run sudo ./security-guardian boot check."))
             self._changes.clear()
             self._shortened = False
         return rows

@@ -5,30 +5,30 @@ import unittest
 from contextlib import ExitStack, redirect_stderr
 from unittest.mock import call, patch
 
-from noqed_core import shield
+from security_guardian import shield
 
 
 NFT = "/usr/sbin/nft"
-INSPECT = call([NFT, "-j", "-a", "-n", "list", "table", "inet", "noqed_guard"])
+INSPECT = call([NFT, "-j", "-a", "-n", "list", "table", "inet", "security_guardian_guard"])
 PREFLIGHT = call([NFT, "-c", "-f", "-"], data=shield.RULES.encode())
 APPLY = call([NFT, "-f", "-"], data=shield.RULES.encode())
 
 
 def objects(protocols=(6, 17), expires=895):
-    base = {"family": "inet", "table": "noqed_guard"}
-    chain = "noqed_input_v1"
+    base = {"family": "inet", "table": "security_guardian_guard"}
+    chain = "security_guardian_input_v1"
     entries = [{"elem": {"val": proto, "timeout": 900, "expires": expires}}
                for proto in protocols]
-    lease = {**base, "name": "noqed_15min_v1", "type": "inet_proto", "flags": ["timeout"]}
+    lease = {**base, "name": "security_guardian_15min_v1", "type": "inet_proto", "flags": ["timeout"]}
     if entries:
         lease["elem"] = entries
     return [
         {"metainfo": {"json_schema_version": 1}},
-        {"table": {"family": "inet", "name": "noqed_guard", "handle": 42}},
+        {"table": {"family": "inet", "name": "security_guardian_guard", "handle": 42}},
         {"set": lease},
         {"chain": {**base, "name": chain, "hook": "input", "prio": 10,
                    "policy": "accept", "type": "filter"}},
-        *[{"rule": {**base, "chain": chain, "comment": "noqed-v1-" + tag}}
+        *[{"rule": {**base, "chain": chain, "comment": "security-guardian-v1-" + tag}}
           for tag in ("lo", "established", "continuation", "dhcp4", "dhcp6", "lease")],
     ]
 
@@ -92,10 +92,10 @@ class ShieldTests(unittest.TestCase):
             self.assertEqual(shield.change()[0].code, "shield.start")
             self.assertEqual(self.run.call_args_list, [PREFLIGHT, APPLY, INSPECT])
         rules = shield.RULES
-        self.assertTrue(rules.startswith("create table inet noqed_guard\n"))
+        self.assertTrue(rules.startswith("create table inet security_guardian_guard\n"))
         self.assertIn("tcp timeout 15m, udp timeout 15m", rules)
         self.assertIn("policy accept;", rules)
-        self.assertIn("meta l4proto @noqed_15min_v1 counter drop", rules)
+        self.assertIn("meta l4proto @security_guardian_15min_v1 counter drop", rules)
         self.assertIn("tcp flags & (syn | ack) == ack accept", rules)
         self.assertNotIn("flush", rules)
         self.assertNotIn("delete", rules)

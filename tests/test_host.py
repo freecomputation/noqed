@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from noqed_core.host import scan
+from security_guardian.host import scan
 
 
 CPU = "sys/devices/system/cpu/vulnerabilities/"
@@ -158,7 +158,7 @@ class HostTests(unittest.TestCase):
         (self.root / "sys/class/block/sda3").mkdir()
         self.assertEqual(self.get("swap").level, "review")
 
-    @patch("noqed_core.host.pwd.getpwuid")
+    @patch("security_guardian.host.pwd.getpwuid")
     def test_shared_write_access_on_user_startup_files(self, account):
         account.return_value.pw_dir = "/home/local"
         home = self.root / "home/local"

@@ -77,7 +77,7 @@ def scan():
                         "See docs/confine.md. Keep existing kernel and AppArmor protections enabled.")]
     return [Finding("confine.available", "System", "info", "CLI isolation tools detected",
                     "Static check only. The kernel or local policy may still refuse a launch.",
-                    "Preview with noqed confine -- /usr/bin/id. Run as a regular user.")]
+                    "Preview with security-guardian confine -- /usr/bin/id. Run as a regular user.")]
 
 
 def _validate(argv, network):
@@ -129,7 +129,7 @@ def _copy_input(stack, name):
         meta = os.fstat(source)
         if not stat.S_ISREG(meta.st_mode) or not 0 <= meta.st_size <= _MAX_INPUT:
             raise ValueError("Input must be a regular file of at most 32 MiB")
-        dest = _memory(stack, "noqed-input")
+        dest = _memory(stack, "security-guardian-input")
         remaining = meta.st_size
         # Reopen the pinned regular file, never the caller's mutable pathname.
         with open(f"/proc/self/fd/{source}", "rb", buffering=0) as src:
@@ -213,7 +213,7 @@ def _filter(fd, network):
 
 def _command(argv, network, policy, data):
     args = [_BWRAP, "--die-with-parent", "--new-session", "--unshare-user", "--unshare-pid",
-            "--unshare-ipc", "--unshare-uts", "--unshare-cgroup", "--hostname", "noqed",
+            "--unshare-ipc", "--unshare-uts", "--unshare-cgroup", "--hostname", "security-guardian",
             "--cap-drop", "ALL", "--clearenv", "--setenv", "HOME", "/home/user",
             "--setenv", "PATH", "/usr/bin:/bin", "--setenv", "LC_ALL", "C.UTF-8",
             "--setenv", "TMPDIR", "/tmp", "--setenv", "TERM", "dumb"]
@@ -276,7 +276,7 @@ def launch(argv, *, network=False, input_file=None):
     _available()
     _trusted(argv[0], executable=True)
     with ExitStack() as stack:
-        policy = _memory(stack, "noqed-seccomp")
+        policy = _memory(stack, "security-guardian-seccomp")
         _filter(policy, network)
         data = _copy_input(stack, input_file) if input_file is not None else None
         descriptors = (policy,) if data is None else (policy, data)

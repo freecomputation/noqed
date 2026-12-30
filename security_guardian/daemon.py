@@ -192,14 +192,14 @@ def serve(*, firewall=False):
         with socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as channel, ExitStack() as stack:
             channel.settimeout(1.0)
             channel.connect(address)
-            _send(channel, "STATUS=Starting Noqed")
+            _send(channel, "STATUS=Starting security-guardian")
             try:
                 activity = stack.enter_context(Activity())
             except Exception:
                 activity = None
             _run(channel, lambda: stopped, activity, firewall, heartbeat)
             with suppress(OSError):
-                _send(channel, "STOPPING=1\nSTATUS=Stopping Noqed")
+                _send(channel, "STOPPING=1\nSTATUS=Stopping security-guardian")
     finally:
         signal.signal(signal.SIGTERM, original)
     return 0

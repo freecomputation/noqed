@@ -7,18 +7,18 @@ Use `confine` for a short, noninteractive task such as inspecting one document w
 From a reviewed checkout, preview the command, then launch it explicitly.
 
 ```sh
-./noqed confine -- /usr/bin/id
-./noqed confine --apply -- /usr/bin/id
+./security-guardian confine -- /usr/bin/id
+./security-guardian confine --apply -- /usr/bin/id
 ```
 
 For a file, select it on the host with `--input`. Refer to the private copy as `/input` in the program's arguments. For example, count bytes in a download.
 
 ```sh
-./noqed confine --input "$HOME/Downloads/report.pdf" -- /usr/bin/wc -c /input
-./noqed confine --input "$HOME/Downloads/report.pdf" --apply -- /usr/bin/wc -c /input
+./security-guardian confine --input "$HOME/Downloads/report.pdf" -- /usr/bin/wc -c /input
+./security-guardian confine --input "$HOME/Downloads/report.pdf" --apply -- /usr/bin/wc -c /input
 ```
 
-Preview checks the syntax and local prerequisites without reading the selected file or starting a helper. A successful preview does not guarantee the kernel will allow a launch. Run `./noqed apps` to review the local indicators.
+Preview checks the syntax and local prerequisites without reading the selected file or starting a helper. A successful preview does not guarantee the kernel will allow a launch. Run `./security-guardian apps` to review the local indicators.
 
 ## Requirements
 
@@ -26,7 +26,7 @@ Preview checks the syntax and local prerequisites without reading the selected f
 - Distribution packages `bubblewrap` and `libseccomp2`. The profile targets the Bubblewrap 0.6.1 interface in Ubuntu Jammy or newer. Setuid Bubblewrap is refused.
 - Python 3.8 or later with ctypes and memfd support. The Linux kernel and local policy must allow unprivileged user, mount, PID, IPC, UTS, cgroup and network namespaces and seccomp filtering.
 
-If the launcher fails, check the distribution packages, the error message and the system journal. Keep existing AppArmor, kernel and namespace restrictions in place. Noqed never retries a failed launch outside the sandbox.
+If the launcher fails, check the distribution packages, the error message and the system journal. Keep existing AppArmor, kernel and namespace restrictions in place. security-guardian never retries a failed launch outside the sandbox.
 
 ## What the command can access
 
@@ -36,11 +36,11 @@ If the launcher fails, check the distribution packages, the error message and th
 | System files | Read-only views of `/usr/bin`, `/bin`, `/usr/lib`, `/lib` and `/lib64`. Those trees must contain only material you are prepared to expose. The sandbox also sees a private PID namespace through read-only procfs and a minimal device tree. |
 | Working files | A disposable `/home/user` and `/tmp`. No host home, working directory, user configuration, X11 socket, Wayland socket, SSH agent or session bus is mounted. |
 | Input | One optional regular file up to 32 MiB. The launcher rejects symlinks in all components and `..` traversal. It copies from a pinned descriptor to memory and checks for changes. Bubblewrap mounts the copy read-only at `/input`. The original path and descriptor stay outside. |
-| Terminal | Standard input is closed to interaction. A new session isolates the controlling terminal. Noqed captures stdout and stderr, then escapes every byte except printable ASCII and line feeds. Treat all displayed text as untrusted. Binary output does not survive unchanged. |
+| Terminal | Standard input is closed to interaction. A new session isolates the controlling terminal. security-guardian captures stdout and stderr, then escapes every byte except printable ASCII and line feeds. Treat all displayed text as untrusted. Binary output does not survive unchanged. |
 | Network | The default profile creates a private network namespace and denies `socket()`. No host network or abstract Unix sockets are available. |
 | Processes | Bubblewrap sets no-new-privileges and drops capabilities. A native libseccomp filter blocks process creation apart from ordinary threads, nested namespaces, keyring operations, io_uring and selected kernel interfaces. Programs that need helpers or an alternate ABI may fail. |
 
-The environment contains a fixed path, locale, terminal type, working directory, temporary directory and home. Do not put secrets in arguments. Your own shell performs expansions and redirections before Noqed starts. Avoid executing command substitutions from untrusted text, piping output into a shell or running downloaded code.
+The environment contains a fixed path, locale, terminal type, working directory, temporary directory and home. Do not put secrets in arguments. Your own shell performs expansions and redirections before security-guardian starts. Avoid executing command substitutions from untrusted text, piping output into a shell or running downloaded code.
 
 ## Explicit network access
 
@@ -63,7 +63,7 @@ This profile shares the host kernel. It does not provide a complete syscall allo
 
 ## Desktop application indicators
 
-`./noqed apps` samples process names associated with browsers, mail,
+`./security-guardian apps` samples process names associated with browsers, mail,
 document viewers, office suites and media programs. It reports aggregate
 AppArmor modes, seccomp filter counts and no-new-privileges indicators.
 Complain mode or an unconfined process reporting seccomp mode zero warrants

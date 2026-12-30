@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from noqed_core import boot, integrity
+from security_guardian import boot, integrity
 
 
 class BootInventory(unittest.TestCase):

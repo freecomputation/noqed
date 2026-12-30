@@ -9,16 +9,16 @@ from pathlib import Path
 from . import guard
 from .model import Finding
 
-_NAME = "90-noqed.conf"
+_NAME = "90-security-guardian.conf"
 _PATH = "/etc/sysctl.d/" + _NAME
 # Use the maximum for each supported key. Copying the weaker live profile
 # would lower a level 2 policy loaded earlier, even if it isn't active yet.
 _SETTINGS = tuple(f"{key} = {rule.maximum}" for key, rule in guard._RULES.items())
-_CONTENT = ("# Noqed boot profile v1. Local edits disable automatic removal.\n"
+_CONTENT = ("# security-guardian boot profile v1. Local edits disable automatic removal.\n"
             + "\n".join(_SETTINGS) + "\n").encode("ascii")
 _WARNING = ("Level 2 extends regular file and named pipe checks to group-writable sticky "
             "directories. Test shared file workflows. Later policies can override these values.")
-_VERIFY = "No reload performed. Verify the live values after reboot with sudo ./noqed harden."
+_VERIFY = "No reload performed. Verify the live values after reboot with sudo ./security-guardian harden."
 
 
 def _result(title, detail, advice, level="info"):
@@ -69,7 +69,7 @@ def _check(parent):
     with guard._file(parent, _NAME) as fd:
         if (info.st_size != len(_CONTENT) or os.read(fd, len(_CONTENT) + 1) != _CONTENT
                 or _identity(os.fstat(fd)) != _identity(info)):
-            raise ValueError(f"{_PATH} differs from the expected Noqed profile")
+            raise ValueError(f"{_PATH} differs from the expected security-guardian profile")
     return _identity(info)
 
 
@@ -96,14 +96,14 @@ def _inspect(root, planning):
                        if guard._value(root, key) != rule.maximum]
     except (OSError, ValueError):
         return _result("Boot profile file verified", "Live kernel settings could not be compared.",
-                       "Verify access and check sudo ./noqed harden.", "unknown")
+                       "Verify access and check sudo ./security-guardian harden.", "unknown")
     if differences:
         return _result("Boot profile differs from running settings",
                        "Profile intact. Live values differ for " + ", ".join(differences) + ".",
                        "This is expected before a reboot. If it persists afterwards, check "
                        "later rules and the system's boot-time loader.", "review")
-    return _result("Boot profile and live settings match", _PATH + " matches the Noqed profile.",
-                   "Use sudo ./noqed persist --remove to remove the file.")
+    return _result("Boot profile and live settings match", _PATH + " matches the security-guardian profile.",
+                   "Use sudo ./security-guardian persist --remove to remove the file.")
 
 
 def status(root=Path("/")):
@@ -114,7 +114,7 @@ def status(root=Path("/")):
 def preview(root=Path("/")):
     plan = Finding("kernel.persist.plan", "Kernel", "info", "Boot profile preview",
                    _PATH + "  /  " + ", ".join(_SETTINGS),
-                   _WARNING + " Use sudo ./noqed persist --apply to install without reloading.")
+                   _WARNING + " Use sudo ./security-guardian persist --apply to install without reloading.")
     return [plan] + _inspect(root, True)
 
 
@@ -126,7 +126,7 @@ def install(root=Path("/")):
             return _result("Boot profile already installed", _PATH + " is unchanged.", _WARNING)
         for key in guard._RULES:
             guard._value(root, key)  # refuse unsupported kernels or unexpected values
-        temp = ".noqed-" + uuid.uuid4().hex
+        temp = ".security-guardian-" + uuid.uuid4().hex
         fd = os.open(temp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | guard._FLAGS,
                      0o600, dir_fd=parent)
         try:

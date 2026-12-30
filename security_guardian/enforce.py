@@ -10,7 +10,7 @@ from pathlib import Path
 from . import guard
 from .model import Finding
 
-_STORE = "noqed-enforce"
+_STORE = "security-guardian-enforce"
 _MAX_INTERFACES = 32
 _REDIRECT = guard._Rule(0, 1, "IPv4 redirects", "Disable ICMP route redirects on this host.")
 _IFNAME = r"[a-zA-Z0-9_+-][a-zA-Z0-9_.+-]{0,14}"

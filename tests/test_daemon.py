@@ -8,8 +8,8 @@ from contextlib import redirect_stdout
 from types import SimpleNamespace
 from unittest.mock import Mock, call, patch
 
-from noqed_core import daemon, enforce, firewall
-from noqed_core.model import Finding
+from security_guardian import daemon, enforce, firewall
+from security_guardian.model import Finding
 
 
 def finding(code="test.ok", level="ok"):

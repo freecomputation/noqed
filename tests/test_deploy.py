@@ -11,8 +11,8 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import call, patch
 
-from noqed_core import deploy, enforce, firewall, guard, units
-from noqed_core.model import Finding
+from security_guardian import deploy, enforce, firewall, guard, units
+from security_guardian.model import Finding
 
 
 FAILURE = Finding("test.degraded", "Kernel", "high", "Test failure", "fixture", "fixture")
@@ -48,7 +48,7 @@ class DeployTests(unittest.TestCase):
         self.ctl = mock(deploy, "_ctl", side_effect=self.control)
         self.info = mock(deploy, "_unit_info", side_effect=self.unit_info)
         self.bootstrap = mock(deploy, "_bootstrap", side_effect=lambda uid: [])
-        self.run = mock(deploy, "run", return_value="Noqed fixture")
+        self.run = mock(deploy, "run", return_value="security-guardian fixture")
         self.build = mock(deploy.bundle, "build", return_value=b"first")
         self.kernel = mock(enforce, "reconcile", return_value=[])
         self.restore = mock(enforce, "release", return_value=[])
@@ -86,7 +86,7 @@ class DeployTests(unittest.TestCase):
         self.assertEqual(stat.S_IMODE(self.meta.stat().st_mode), 0o644)
         info = json.loads(self.meta.read_bytes())
         self.assertEqual(info["sha256"], hashlib.sha256(content).hexdigest())
-        self.assertFalse(list(self.store.glob(".noqed-*")))
+        self.assertFalse(list(self.store.glob(".security-guardian-*")))
         return info
 
     def test_previews_and_unprivileged_requests_cannot_change_the_system(self):
@@ -99,6 +99,20 @@ class DeployTests(unittest.TestCase):
                     action()
         self.assertFalse(self.store.exists())
         for command in (self.ctl, self.bootstrap, self.run, self.kernel, self.network):
+            command.assert_not_called()
+
+    def test_previous_layout_blocks_parallel_setup(self):
+        for marker in deploy.PREVIOUS_LAYOUT:
+            with self.subTest(marker=marker):
+                path = self.root / marker
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.symlink_to("missing")
+                with self.assertRaisesRegex(ValueError, "Earlier installation"):
+                    deploy.setup(False)
+                self.assertTrue(path.is_symlink())
+                self.assertFalse(self.store.exists())
+                path.unlink()
+        for command in (self.ctl, self.bootstrap, self.kernel, self.network):
             command.assert_not_called()
 
     def test_setup_desktop_account_and_repeat_without_relearning(self):
@@ -152,7 +166,7 @@ class DeployTests(unittest.TestCase):
 
     def test_status_rejects_external_overrides_even_when_files_are_intact(self):
         deploy.setup(False)
-        self.overrides["noqed-packages.service"] = {"DropInPaths": "/etc/example.conf"}
+        self.overrides["security-guardian-packages.service"] = {"DropInPaths": "/etc/example.conf"}
         row = deploy.status()[0]
         self.assertEqual(row.code, "service.source")
         self.assertEqual(row.level, "high")
@@ -173,7 +187,7 @@ class DeployTests(unittest.TestCase):
         self.network.assert_called_once()
         with self.assertRaises(ValueError):
             deploy.setup(False)
-        self.active.update(f"noqed-{task}.service" for task in units.TASKS)
+        self.active.update(f"security-guardian-{task}.service" for task in units.TASKS)
         deploy.disable()
         self.assertFalse(self.enabled or self.active)
         self.remove.assert_called_once()
@@ -399,7 +413,7 @@ class DeployTests(unittest.TestCase):
         blocks = [f"Id={name}\nActiveState=active\nUnitFileState=enabled"
                   for name in units.enabled(None)]
         blocks[0] += "\nStatusText=Degraded | 1 high, 0 review, 1 unknown"
-        blocks.extend(f"Id=noqed-{task}.service\nActiveState=failed" for task in units.TASKS)
+        blocks.extend(f"Id=security-guardian-{task}.service\nActiveState=failed" for task in units.TASKS)
         blocks = [block + "\nFragmentPath=/etc/systemd/system/" +
                   block.splitlines()[0].split("=")[1] for block in blocks]
         self.ctl.side_effect = None

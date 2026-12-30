@@ -1,4 +1,4 @@
-"""Exercise Noqed between two unconnected-to-host Linux network namespaces."""
+"""Exercise security-guardian between two unconnected-to-host Linux network namespaces."""
 import os
 import socket
 import subprocess
@@ -98,9 +98,9 @@ def receive(server):
 def exercise(peer, stack):
     # Import the code under test only after validating namespace separation.
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-    from noqed_core import shield, firewall
-    from noqed_core.local import run
-    from noqed_core.sensors import NFT
+    from security_guardian import shield, firewall
+    from security_guardian.local import run
+    from security_guardian.sensors import NFT
 
     def listener(family, proto, host):
         sock = stack.enter_context(socket.socket(family, proto))

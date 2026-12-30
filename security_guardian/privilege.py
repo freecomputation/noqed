@@ -26,7 +26,7 @@ _MAX_NAMES = 16384
 _MAX_RECORDS = 1024
 _MAX_FILE = 16 * 1024 * 1024
 _MAX_TOTAL = 64 * 1024 * 1024
-_KIND = "noqed-privilege-1"
+_KIND = "security-guardian-privilege-1"
 _NO_CAPS = "file capability lookup unavailable"
 
 
@@ -225,13 +225,13 @@ def create(state: Path, *, replace=False, root=Path("/")):
             try:
                 files._publish(directory, data, replace)
             except FileExistsError:
-                raise ValueError("Reference exists. Review noqed privilege check before "
-                                 "noqed privilege init --replace.") from None
+                raise ValueError("Reference exists. Review security-guardian privilege check before "
+                                 "security-guardian privilege init --replace.") from None
     entries = data["entries"]
     rows = [Finding("privilege.saved", "Integrity", "info", "Privilege reference saved",
                     f"Recorded {len(entries)} marked executable{'s' if len(entries) != 1 else ''}. " +
                     files._describe(_label(p, entries[p]) for p in sorted(entries)),
-                    "Review this inventory and run noqed privilege check as the same user.")]
+                    "Review this inventory and run security-guardian privilege check as the same user.")]
     if data["gaps"]:
         rows.append(_coverage(data["gaps"]))
     return rows
@@ -253,7 +253,7 @@ def check(state: Path, *, root=Path("/")):
     except FileNotFoundError:
         return [Finding("privilege.missing", "Integrity", "unknown", "No privilege reference",
                         "This account has no saved executable inventory.",
-                        "On a trusted host, run noqed privilege init.")]
+                        "On a trusted host, run security-guardian privilege init.")]
     except (OSError, ValueError) as error:
         return [Finding("privilege.invalid", "Integrity", "unknown", "Cannot trust privilege reference",
                         str(error), "Verify the reference and its owner independently.")]

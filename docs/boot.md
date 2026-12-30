@@ -2,42 +2,42 @@
 
 Use this inventory to spot changes to the Linux images and GRUB files on your
 boot volume. **A match cannot establish firmware authenticity or verified
-boot.** Noqed reads the files visible to the running system. It cannot tell
+boot.** security-guardian reads the files visible to the running system. It cannot tell
 which images actually started the machine or whether the running kernel is
 trustworthy.
 
 ## Automatic coverage
 
 The installer creates a root reference where possible. The daily
-`noqed-privilege.timer` checks it on AC power. The root monitor reports
+`security-guardian-privilege.timer` checks it on AC power. The root monitor reports
 directory activity between checks without repeatedly hashing large files.
-To review the system reference, use `sudo ./noqed boot check`.
-An upgrade from 0.3 leaves enrollment to the administrator.
+To review the system reference, use `sudo ./security-guardian boot check`.
+An installation without a boot reference needs independent review before enrollment.
 
 ## Review and compare
 
 Confirm that the intended boot volume is mounted. If you normally keep a
 separate volume offline, mount it using your established procedure before
 checking. Use the same account each time. Root can often read more of the
-initial RAM disk and GRUB configuration. Use only a trusted copy of Noqed
+initial RAM disk and GRUB configuration. Use only a trusted copy of security-guardian
 for administrative checks.
 
-1. On a known-good installation, run `./noqed boot init` to establish a first
+1. On a known-good installation, run `./security-guardian boot init` to establish a first
    reference. Skip initialization if setup already created that account's
    reference.
-2. Run `./noqed boot check` after an update and before replacing a reference.
-   Use `./noqed boot check --strict` to return 1 for high, review or unknown
+2. Run `./security-guardian boot check` after an update and before replacing a reference.
+   Use `./security-guardian boot check --strict` to return 1 for high, review or unknown
    findings. The check leaves the reference intact.
 3. Review every difference against your own update records and trusted
    packages. The initial RAM disk and GRUB configuration are often generated
    locally. Investigate unexpected changes from independent trusted media.
 4. Save an offline copy if you need history. After verifying the entire
-   inventory, run `./noqed boot init --replace` to accept it.
+   inventory, run `./security-guardian boot init --replace` to accept it.
 
 The private boot reference is separate from the ordinary configuration and
 privileged executable references. It lives at
-`~/.local/state/noqed/boot/baseline.json` for a regular account or
-`/var/lib/noqed/boot/baseline.json` for root. It contains paths, modes,
+`~/.local/state/security-guardian/boot/baseline.json` for a regular account or
+`/var/lib/security-guardian/boot/baseline.json` for root. It contains paths, modes,
 numeric ownership, SHA-256 digests and coverage gaps. It contains no GRUB
 configuration text or RAM disk contents. An account with control of this
 reference can replace it. Keep independent records.
@@ -65,7 +65,7 @@ payload or custom image names may need separate verification.
 | `/boot/grub` and `/boot/grub2` | Direct `.cfg` files, `grubenv`, `device.map`, `menu.lst` and `core.img`. |
 | Their `i386-pc` directories | BIOS GRUB images, modules and lists ending in `.img`, `.mod` or `.lst`. |
 
-Noqed checks directory ownership and modes. It skips untrusted directories,
+security-guardian checks directory ownership and modes. It skips untrusted directories,
 never follows symbolic links and fingerprints link text separately. Direct
 aliases to already hashed files in scope are recognized. It never executes a
 boot utility, changes the boot volume or tries to mount a disk.

@@ -2,7 +2,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from noqed_core import platform_info
+from security_guardian import platform_info
 
 
 class PlatformEvidence(unittest.TestCase):

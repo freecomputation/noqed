@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from noqed_core import enforce, guard
+from security_guardian import enforce, guard
 
 ASLR = "kernel.randomize_va_space"
 LOG = "kernel.dmesg_restrict"
@@ -23,7 +23,7 @@ class EnforcementTests(unittest.TestCase):
         self.addCleanup(admin.stop)
         self.root = Path(tmp.name)
         (self.root / "run").mkdir()
-        self.directory = self.root / "run/noqed-enforce"
+        self.directory = self.root / "run/security-guardian-enforce"
         self.record = self.directory / "undo.json"
         self.boot = self.root / "proc/sys/kernel/random/boot_id"
         self.boot.parent.mkdir(parents=True)
@@ -188,7 +188,7 @@ class EnforcementTests(unittest.TestCase):
     def test_release_preserves_independent_changes_and_one_shot_journal(self):
         self.set_value(ASLR, 0)
         guard.apply(self.root)
-        separate = self.root / "run/noqed-kernel/undo.json"
+        separate = self.root / "run/security-guardian-kernel/undo.json"
         original = separate.read_bytes()
         self.set_value(POINTER, 0)
         self.reconcile()

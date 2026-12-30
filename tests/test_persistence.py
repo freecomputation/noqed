@@ -7,7 +7,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from noqed_core import activity, integrity, persistence
+from security_guardian import activity, integrity, persistence
 
 
 class PersistenceTest(unittest.TestCase):

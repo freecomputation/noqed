@@ -9,7 +9,7 @@ from pathlib import Path
 from . import guard, integrity as files
 from .model import Finding
 
-_KIND = "noqed-peripherals-1"
+_KIND = "security-guardian-peripherals-1"
 _LIMIT = 256
 _HUB = re.compile(r"usb[1-9][0-9]{0,3}")
 _USB = re.compile(r"([1-9][0-9]{0,3})-([0-9]{1,3}(?:\.[0-9]{1,3}){0,6})(:[0-9]{1,3}\.[0-9]{1,3})?")
@@ -211,8 +211,8 @@ def create(state, *, replace=False, root=Path("/")):
             try:
                 files._publish(directory, data, replace)
             except FileExistsError:
-                raise ValueError("Reference exists. Review noqed devices check before "
-                                 "noqed devices init --replace.") from None
+                raise ValueError("Reference exists. Review security-guardian devices check before "
+                                 "security-guardian devices init --replace.") from None
     rows.append(_row("saved", "info", "USB reference saved", _summary(data["profiles"]),
                      "Check as the same user. Device descriptors can be imitated."))
     return rows
@@ -227,7 +227,7 @@ def check(state, *, root=Path("/")):
                 previous = _load(directory)
     except FileNotFoundError:
         rows.append(_row("missing", "unknown", "No USB reference", "No inventory for this account.",
-                         "Inspect connected hardware on a trusted host before running noqed devices init."))
+                         "Inspect connected hardware on a trusted host before running security-guardian devices init."))
         return rows
     except (OSError, ValueError):
         rows.append(_row("invalid", "unknown", "Cannot trust USB reference",
