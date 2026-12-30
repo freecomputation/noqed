@@ -13,5 +13,7 @@ install-user: bundle
 	install -Dm644 contrib/noqed.service "$(HOME)/.config/systemd/user/noqed.service"
 
 check: test bundle
+	cmp -s security-guardian noqed
+	./security-guardian --help > /dev/null
 	./noqed scan --json > /dev/null
 	build/noqed scan --json > /dev/null

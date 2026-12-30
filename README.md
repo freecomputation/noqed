@@ -1,6 +1,6 @@
-# Noqed
+# security-guardian
 
-**Local defense in depth for a ThinkPad X200 running Trisquel GNU/Linux.**
+**Noqed · Local protection for Trisquel and [Trinity GNU/Linux](https://github.com/freecomputation/trinity)**
 
 Noqed coordinates kernel protections, an optional dual-stack input firewall and file, account and network monitoring. Set it up once to run under systemd across reboots. Open the terminal console when you want to inspect a change or check whether protection is working.
 
@@ -13,11 +13,16 @@ Noqed coordinates kernel protections, an optional dual-stack input firewall and 
 Run as a regular user. Noqed uses Python 3 and its standard library. Scanning requires no online account or external service.
 
 ```sh
-git clone https://github.com/freecomputation/noqed.git
-cd noqed
-./noqed plan
-./noqed
+git clone https://github.com/freecomputation/security-guardian.git
+cd security-guardian
+./security-guardian plan
+./security-guardian
 ```
+
+The two checkout commands `./security-guardian` and `./noqed` use the
+same implementation. The installed bundle, service units and enrollment
+paths retain their existing Noqed names. A checkout rename requires no
+reinstallation or new baseline.
 
 Use **Enter** to inspect a finding and **q** to quit. The dashboard and scans are read-only. A redirected launch prints one report.
 
@@ -27,29 +32,29 @@ Start on a trusted, updated machine with a tested backup. Review the checkout an
 
 ```sh
 make check
-./noqed setup --firewall
+./security-guardian setup --firewall
 ```
 
 **Use the laptop's own keyboard.** Filtering can interrupt inbound SSH, sharing, discovery and some VPN or peer connections. It permits ordinary outbound connections and tracked replies. If needed, install `nftables` from your distribution first. To keep an existing firewall in charge, omit `--firewall` in both setup commands.
 
 ```sh
-sudo ./noqed setup --apply --firewall
-./noqed status
+sudo ./security-guardian setup --apply --firewall
+./security-guardian status
 ```
 
 Confirm the firewall decision by typing `LOCAL`. Check the status again after reboot. Review degraded or missing controls and test your normal network workflow. Installation creates missing file references for root and the invoking desktop account and separate root inventories of privileged executables and [boot files](docs/boot.md) where available. A first snapshot can include pre-existing compromise. Existing references are preserved.
 
 The [coordinator](docs/daemon.md) checks the managed controls about once a minute and after detected system resume. It restores supported settings and recreates a missing managed firewall table. It reports unexpected rules for inspection. The desktop monitor watches your account and can request generic local alerts. Daily boot file and privileged executable checks and weekly package audits run on AC power. Continue to install Trisquel security updates and review alerts.
 
-For monitoring alone, run `./noqed init` on a trusted system and use the [login monitor](docs/operations.md#install-an-optional-login-monitor). That mode makes no policy changes.
+For monitoring alone, run `./security-guardian init` on a trusted system and use the [login monitor](docs/operations.md#install-an-optional-login-monitor). That mode makes no policy changes.
 
 ## Everyday use on the X200
 
 | Layer | Runs automatically after setup | Optional action |
 | --- | --- | --- |
-| [Application confinement](docs/confine.md) | Sample AppArmor and seccomp indicators for selected desktop programs. | Use `./noqed confine` for one noninteractive command, offline by default. |
-| [Peripheral security](docs/peripherals.md) | Review USB device functions, authorization changes and attachment events. | Use `./noqed usb-guard` to preview a temporary hold on new connections. |
-| [Persistence](docs/persistence.md) | Compare selected startup scripts, service launchers, desktop activation files and package hooks with separate references. | Investigate changes with `./noqed persistence check` and `sudo ./noqed persistence check`. |
+| [Application confinement](docs/confine.md) | Sample AppArmor and seccomp indicators for selected desktop programs. | Use `./security-guardian confine` for one noninteractive command, offline by default. |
+| [Peripheral security](docs/peripherals.md) | Review USB device functions, authorization changes and attachment events. | Use `./security-guardian usb-guard` to preview a temporary hold on new connections. |
+| [Persistence](docs/persistence.md) | Compare selected startup scripts, service launchers, desktop activation files and package hooks with separate references. | Investigate changes with `./security-guardian persistence check` and `sudo ./security-guardian persistence check`. |
 
 Normal desktop programs keep their regular access. Noqed never automatically ejects peripherals, rewrites startup files or changes how the browser opens. The optional sandbox needs distribution packages `bubblewrap` and `libseccomp2`. Leave system security settings intact if a launch is refused.
 
@@ -83,39 +88,39 @@ The console adapts to 80×24 terminals. At 104 columns, evidence opens alongside
 
 | Command | Effect |
 | --- | --- |
-| `./noqed status` | Check installed files, service status and schedules |
-| `./noqed update` | Preview [updating from a reviewed checkout](docs/service.md#update-the-application) |
-| `./noqed rollback` | Preview returning to the previous installed application |
-| `./noqed disable` | Preview stopping automatic protection and releasing managed settings |
-| `./noqed apps` | Inspect application confinement indicators |
-| `./noqed confine -- /usr/bin/id` | Preview a disposable offline command session |
-| `./noqed devices check` | Compare currently authorized USB functions |
-| `./noqed usb-guard` | Preview a 15-minute restriction on new USB attachments |
-| `./noqed persistence check` | Compare selected startup and activation paths |
-| `./noqed plan` | Prioritize work using the current evidence |
-| `./noqed scan --brief` | Print findings that need attention |
-| `./noqed scan --json --strict` | Produce a machine-readable report and fail on unresolved findings |
-| `./noqed dashboard --interval 90` | Schedule automatic scans 90 seconds apart |
-| `./noqed watch --json` | Stream the first sample and subsequent changes, one JSON object per line |
-| `./noqed verify` | Compare package records and installed files on demand |
-| `sudo ./noqed boot check` | Compare the kernel, initramfs and GRUB files with the system reference |
-| `./noqed privilege check` | Compare privileged executables with a separate reference |
-| `./noqed harden` | Preview five reversible kernel protections |
-| `./noqed persist` | Preview the optional startup profile |
-| `./noqed shield` | Preview an optional 15-minute inbound TCP/UDP filter |
-| `./noqed --help` | Show commands and usage |
+| `./security-guardian status` | Check installed files, service status and schedules |
+| `./security-guardian update` | Preview [updating from a reviewed checkout](docs/service.md#update-the-application) |
+| `./security-guardian rollback` | Preview returning to the previous installed application |
+| `./security-guardian disable` | Preview stopping automatic protection and releasing managed settings |
+| `./security-guardian apps` | Inspect application confinement indicators |
+| `./security-guardian confine -- /usr/bin/id` | Preview a disposable offline command session |
+| `./security-guardian devices check` | Compare currently authorized USB functions |
+| `./security-guardian usb-guard` | Preview a 15-minute restriction on new USB attachments |
+| `./security-guardian persistence check` | Compare selected startup and activation paths |
+| `./security-guardian plan` | Prioritize work using the current evidence |
+| `./security-guardian scan --brief` | Print findings that need attention |
+| `./security-guardian scan --json --strict` | Produce a machine-readable report and fail on unresolved findings |
+| `./security-guardian dashboard --interval 90` | Schedule automatic scans 90 seconds apart |
+| `./security-guardian watch --json` | Stream the first sample and subsequent changes, one JSON object per line |
+| `./security-guardian verify` | Compare package records and installed files on demand |
+| `sudo ./security-guardian boot check` | Compare the kernel, initramfs and GRUB files with the system reference |
+| `./security-guardian privilege check` | Compare privileged executables with a separate reference |
+| `./security-guardian harden` | Preview five reversible kernel protections |
+| `./security-guardian persist` | Preview the optional startup profile |
+| `./security-guardian shield` | Preview an optional 15-minute inbound TCP/UDP filter |
+| `./security-guardian --help` | Show commands and usage |
 
 ### Updating from 0.4
 
-Use the [reviewed update procedure](docs/service.md#update-the-application). After verifying startup files and connected equipment, run `sudo ./noqed enroll --apply` to create the missing device and persistence references for the installed accounts. Existing references remain intact. Fresh setup includes enrollment.
+Use the [reviewed update procedure](docs/service.md#update-the-application). After verifying startup files and connected equipment, run `sudo ./security-guardian enroll --apply` to create the missing device and persistence references for the installed accounts. Existing references remain intact. Fresh setup includes enrollment.
 
 ### Updating from 0.3
 
-Use the [reviewed local update procedure](docs/service.md#update-the-application). An upgrade leaves your saved references intact. If you already ran setup with 0.3, confirm the intended boot volume is mounted, verify the files independently and run `sudo ./noqed boot init` once. The scheduled job reports missing coverage until you do this.
+Use the [reviewed local update procedure](docs/service.md#update-the-application). An upgrade leaves your saved references intact. If you already ran setup with 0.3, confirm the intended boot volume is mounted, verify the files independently and run `sudo ./security-guardian boot init` once. The scheduled job reports missing coverage until you do this.
 
 ### Deeper checks on AC power
 
-Use [package verification](docs/packages.md) to audit local dpkg records and installed files. For a separate [privileged executable inventory](docs/privilege.md), run `./noqed privilege init` on a trusted system, then `./noqed privilege check` after upgrades. Both checks stay out of the dashboard's routine scan.
+Use [package verification](docs/packages.md) to audit local dpkg records and installed files. For a separate [privileged executable inventory](docs/privilege.md), run `./security-guardian privilege init` on a trusted system, then `./security-guardian privilege check` after upgrades. Both checks stay out of the dashboard's routine scan.
 
 Noqed never requests elevation on its own. Root provides additional visibility into protected files, authentication logs and firewall rules. Use only reviewed code stored where untrusted accounts cannot edit it. [The operator guide](docs/operations.md) explains installation, user-session monitoring, reporting and safe response. [Kernel controls](docs/kernel.md) lists the exact settings and rollback procedure.
 
